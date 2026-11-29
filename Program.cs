@@ -37,7 +37,7 @@ namespace MusicCollection
                     case "2": AddTrack(); Pause(); break;
                     case "3": FindTracks(); Pause(); break;
                     case "4": EditTrack(); Pause(); break;
-                    case "5":
+                    case "5": DeleteTrack(); Pause(); break;
                     case "6":
                     case "7":
                     case "8":
@@ -217,6 +217,51 @@ namespace MusicCollection
             plays[index] = playCount;
 
             Console.WriteLine($"Трек №{id} змінено.");
+        }
+
+        static void DeleteTrack()
+        {
+            Console.WriteLine("=== Видалення треку ===");
+
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер треку: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Треку №{id} немає.");
+                return;
+            }
+
+            Console.Write($"Видалити трек №{id} ({artists[index]} — {titles[index]})? (так/ні): ");
+            string answer = Console.ReadLine();
+
+            if (answer == null || answer.Trim().ToLower() != "так")
+            {
+                Console.WriteLine("Скасовано.");
+                return;
+            }
+
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                artists[i] = artists[i + 1];
+                titles[i] = titles[i + 1];
+                albums[i] = albums[i + 1];
+                years[i] = years[i + 1];
+                durations[i] = durations[i + 1];
+                genreIds[i] = genreIds[i + 1];
+                plays[i] = plays[i + 1];
+            }
+
+            count--;
+
+            Console.WriteLine($"Трек №{id} видалено. Лишилося записів: {count}.");
         }
 
         static int CalculateTotalDuration(int[] trackDurations, int trackCount)
