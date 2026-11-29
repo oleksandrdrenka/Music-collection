@@ -36,7 +36,7 @@ namespace MusicCollection
                     case "1": PrintTracks(); Pause(); break;
                     case "2": AddTrack(); Pause(); break;
                     case "3": FindTracks(); Pause(); break;
-                    case "4":
+                    case "4": EditTrack(); Pause(); break;
                     case "5":
                     case "6":
                     case "7":
@@ -164,6 +164,59 @@ namespace MusicCollection
             StoreTrack("Radiohead", "Creep", "Pablo Honey", 1993, 238, 1, 950000);
 
             Console.WriteLine($"Додано {testCount} тестових треків. Зайнято: {count} із {Capacity}.");
+        }
+
+        static int FindIndexById(int[] trackIds, int trackCount, int id)
+        {
+            for (int i = 0; i < trackCount; i++)
+            {
+                if (trackIds[i] == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        static void EditTrack()
+        {
+            Console.WriteLine("=== Зміна треку ===");
+
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер треку: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Треку №{id} немає.");
+                return;
+            }
+
+            Console.WriteLine("Порожній Enter лишає поточне значення.");
+
+            string artist = ReadTextKeep($"Виконавець [{artists[index]}]: ", artists[index]);
+            string title = ReadTextKeep($"Назва треку [{titles[index]}]: ", titles[index]);
+            string album = ReadTextKeep($"Альбом [{albums[index]}]: ", albums[index]);
+            int year = ReadIntKeep($"Рік випуску [{years[index]}]: ", years[index], 1900, DateTime.Now.Year);
+            int duration = ReadIntKeep($"Тривалість у секундах [{durations[index]}]: ", durations[index], 1, 7200);
+            int genreId = ReadIntKeep($"Код жанру [{genreIds[index]}]: ", genreIds[index], 1, 10);
+            int playCount = ReadIntKeep($"Кількість прослуховувань [{plays[index]}]: ", plays[index], 0, 1000000000);
+
+            artists[index] = artist;
+            titles[index] = title;
+            albums[index] = album;
+            years[index] = year;
+            durations[index] = duration;
+            genreIds[index] = genreId;
+            plays[index] = playCount;
+
+            Console.WriteLine($"Трек №{id} змінено.");
         }
 
         static int CalculateTotalDuration(int[] trackDurations, int trackCount)
@@ -340,6 +393,30 @@ namespace MusicCollection
             }
         }
 
+        static string ReadTextKeep(string prompt, string current)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (input == null)
+                {
+                    return current;
+                }
+
+                input = input.Trim();
+                if (input.Length == 0)
+                {
+                    return current;
+                }
+                if (input.Length >= 2)
+                {
+                    return input;
+                }
+                Console.WriteLine("Помилка: введіть текст не коротший за 2 символи або натисніть Enter.");
+            }
+        }
+
         static int ReadInt(string prompt, int min, int max)
         {
             while (true)
@@ -350,6 +427,24 @@ namespace MusicCollection
                     return value;
                 }
                 Console.WriteLine($"Помилка: введіть ціле число від {min} до {max}.");
+            }
+        }
+
+        static int ReadIntKeep(string prompt, int current, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (input == null || input.Trim().Length == 0)
+                {
+                    return current;
+                }
+                if (int.TryParse(input, out int value) && value >= min && value <= max)
+                {
+                    return value;
+                }
+                Console.WriteLine($"Помилка: введіть ціле число від {min} до {max} або натисніть Enter.");
             }
         }
 
