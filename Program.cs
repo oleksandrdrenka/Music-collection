@@ -44,6 +44,7 @@ namespace MusicCollection
                     case "9": ShowInDevelopment(); Pause(); break;
                     case "10": FillTestData(); Pause(); break;
                     case "11": ShowAbout(); Pause(); break;
+                    case "12": ShowSummary(); Pause(); break;
                     case "0": running = false; break;
                     default: ShowInvalidChoice(); Pause(); break;
                 }
@@ -68,6 +69,7 @@ namespace MusicCollection
             Console.WriteLine("9 — Експорт у CSV");
             Console.WriteLine("10 — Заповнити тестовими даними");
             Console.WriteLine("11 — Про програму");
+            Console.WriteLine("12 — Підсумки");
             Console.WriteLine("0 — Вихід");
             Console.WriteLine("==================================================");
             Console.Write("Ваш вибір: ");
@@ -283,6 +285,102 @@ namespace MusicCollection
             int seconds = totalSeconds % 60;
 
             return $"{hours} год {minutes:D2} хв {seconds:D2} с";
+        }
+
+        static void ComputeSummary(
+            int[] trackIds, int[] trackDurations, int[] trackPlays, int trackCount,
+            out int recordCount, out int totalDuration,
+            out int maxPlays, out int maxId,
+            out int minPlays, out int minId,
+            out double averagePlays)
+        {
+            recordCount = trackCount;
+            totalDuration = 0;
+            maxPlays = 0;
+            maxId = 0;
+            minPlays = 0;
+            minId = 0;
+            averagePlays = 0;
+
+            if (trackCount == 0)
+            {
+                return;
+            }
+
+            maxPlays = trackPlays[0];
+            maxId = trackIds[0];
+            minPlays = trackPlays[0];
+            minId = trackIds[0];
+            long playsSum = 0;
+
+            for (int i = 0; i < trackCount; i++)
+            {
+                totalDuration += trackDurations[i];
+                playsSum += trackPlays[i];
+
+                if (trackPlays[i] > maxPlays)
+                {
+                    maxPlays = trackPlays[i];
+                    maxId = trackIds[i];
+                }
+
+                if (trackPlays[i] < minPlays)
+                {
+                    minPlays = trackPlays[i];
+                    minId = trackIds[i];
+                }
+            }
+
+            averagePlays = (double)playsSum / trackCount;
+        }
+
+        static void PrintTopByPlays(int top)
+        {
+            int limit = Math.Min(top, count);
+            bool[] taken = new bool[count];
+
+            Console.WriteLine($"Топ за прослуховуваннями (до {top}):");
+
+            for (int rank = 1; rank <= limit; rank++)
+            {
+                int best = -1;
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (!taken[i] && (best == -1 || plays[i] > plays[best]))
+                    {
+                        best = i;
+                    }
+                }
+
+                taken[best] = true;
+                Console.WriteLine($"{rank}. {artists[best]} — {titles[best]}: {plays[best]}");
+            }
+        }
+
+        static void ShowSummary()
+        {
+            Console.WriteLine("=== Підсумки ===");
+
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє, підсумків немає.");
+                return;
+            }
+
+            ComputeSummary(ids, durations, plays, count,
+                out int recordCount, out int totalDuration,
+                out int maxPlays, out int maxId,
+                out int minPlays, out int minId,
+                out double averagePlays);
+
+            Console.WriteLine($"Кількість треків: {recordCount}");
+            Console.WriteLine($"Загальна тривалість колекції: {FormatDuration(totalDuration)} ({totalDuration} с)");
+            Console.WriteLine($"Найбільше прослуховувань: {maxPlays} (трек №{maxId})");
+            Console.WriteLine($"Найменше прослуховувань: {minPlays} (трек №{minId})");
+            Console.WriteLine($"Середня кількість прослуховувань: {averagePlays:F2}");
+            Console.WriteLine();
+            PrintTopByPlays(5);
         }
 
         static void PrintTableHeader()
