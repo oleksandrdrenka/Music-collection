@@ -6,6 +6,8 @@ namespace MusicCollection
     internal class Program
     {
         const int Capacity = 100;
+        const int GenreCapacity = 20;
+        const int MaxGenreNameLength = 14;
 
         static int[] ids = new int[Capacity];
         static string[] artists = new string[Capacity];
@@ -17,6 +19,12 @@ namespace MusicCollection
         static int[] plays = new int[Capacity];
         static int count = 0;
         static int nextId = 1;
+
+        static int[] genreCodes = new int[GenreCapacity];
+        static string[] genreNames = new string[GenreCapacity];
+        static bool[] genreActive = new bool[GenreCapacity];
+        static int genreCount = 0;
+        static int nextGenreCode = 1;
 
         static void Main(string[] args)
         {
@@ -45,6 +53,7 @@ namespace MusicCollection
                     case "10": FillTestData(); Pause(); break;
                     case "11": ShowAbout(); Pause(); break;
                     case "12": ShowSummary(); Pause(); break;
+                    case "13": ManageGenres(); Pause(); break;
                     case "0": running = false; break;
                     default: ShowInvalidChoice(); Pause(); break;
                 }
@@ -70,6 +79,7 @@ namespace MusicCollection
             Console.WriteLine("10 — Заповнити тестовими даними");
             Console.WriteLine("11 — Про програму");
             Console.WriteLine("12 — Підсумки");
+            Console.WriteLine("13 — Довідник жанрів");
             Console.WriteLine("0 — Вихід");
             Console.WriteLine("==================================================");
             Console.Write("Ваш вибір: ");
@@ -107,6 +117,135 @@ namespace MusicCollection
             Console.WriteLine("7. Код жанру (int)");
             Console.WriteLine("8. Кількість прослуховувань (int)");
             Console.WriteLine($"Місткість сховища: {Capacity}. Зайнято: {count}.");
+        }
+
+        static int FindGenreIndex(int code)
+        {
+            for (int i = 0; i < genreCount; i++)
+            {
+                if (genreCodes[i] == code)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        static int FindGenreByName(string name)
+        {
+            for (int i = 0; i < genreCount; i++)
+            {
+                if (genreNames[i].ToLower() == name.ToLower())
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        static string GenreName(int code)
+        {
+            int index = FindGenreIndex(code);
+
+            if (index == -1)
+            {
+                return "(невідома)";
+            }
+
+            return genreNames[index];
+        }
+
+        static int StoreGenre(string name)
+        {
+            genreCodes[genreCount] = nextGenreCode;
+            genreNames[genreCount] = name;
+            genreActive[genreCount] = true;
+            genreCount++;
+            nextGenreCode++;
+
+            return genreCodes[genreCount - 1];
+        }
+
+        static string ReadGenreName()
+        {
+            while (true)
+            {
+                string name = ReadText("Назва жанру: ");
+
+                if (name.Length <= MaxGenreNameLength)
+                {
+                    return name;
+                }
+
+                Console.WriteLine($"Помилка: назва не довша за {MaxGenreNameLength} символів.");
+            }
+        }
+
+        static void AddGenre()
+        {
+            Console.WriteLine("=== Додавання жанру ===");
+
+            if (genreCount == GenreCapacity)
+            {
+                Console.WriteLine("Довідник заповнений.");
+                return;
+            }
+
+            string name = ReadGenreName();
+
+            if (FindGenreByName(name) != -1)
+            {
+                Console.WriteLine("Такий жанр уже є.");
+                return;
+            }
+
+            int code = StoreGenre(name);
+
+            Console.WriteLine($"Додано жанр «{name}» з кодом {code}.");
+        }
+
+        static void PrintGenres()
+        {
+            Console.WriteLine("=== Довідник жанрів ===");
+
+            if (genreCount == 0)
+            {
+                Console.WriteLine("Довідник порожній.");
+                return;
+            }
+
+            Console.WriteLine($"{"Код",4}  {"Назва",-16}{"Стан",-10}");
+            Console.WriteLine(new string('-', 32));
+
+            for (int i = 0; i < genreCount; i++)
+            {
+                string state = genreActive[i] ? "активний" : "вимкнений";
+                Console.WriteLine($"{genreCodes[i],4}  {genreNames[i],-16}{state,-10}");
+            }
+
+            Console.WriteLine(new string('-', 32));
+            Console.WriteLine($"Позицій: {genreCount}.");
+        }
+
+        static void ManageGenres()
+        {
+            Console.WriteLine("=== Довідник жанрів ===");
+            Console.WriteLine("1 — показати всі жанри");
+            Console.WriteLine("2 — додати жанр");
+            Console.WriteLine("0 — назад");
+            Console.Write("Ваш вибір: ");
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1": PrintGenres(); break;
+                case "2": AddGenre(); break;
+                case "0": break;
+                default: ShowInvalidChoice(); break;
+            }
         }
 
         static void StoreTrack(string artist, string title, string album, int year, int duration, int genreId, int playCount)
