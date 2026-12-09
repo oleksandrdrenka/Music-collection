@@ -8,6 +8,7 @@ namespace MusicCollection
         const int Capacity = 100;
         const int GenreCapacity = 20;
         const int MaxGenreNameLength = 14;
+        const int TableWidth = 116;
 
         static int[] ids = new int[Capacity];
         static string[] artists = new string[Capacity];
@@ -157,6 +158,21 @@ namespace MusicCollection
             return genreNames[index];
         }
 
+        static int CountActiveGenres()
+        {
+            int active = 0;
+
+            for (int i = 0; i < genreCount; i++)
+            {
+                if (genreActive[i])
+                {
+                    active++;
+                }
+            }
+
+            return active;
+        }
+
         static int StoreGenre(string name)
         {
             genreCodes[genreCount] = nextGenreCode;
@@ -166,6 +182,23 @@ namespace MusicCollection
             nextGenreCode++;
 
             return genreCodes[genreCount - 1];
+        }
+
+        static int EnsureGenre(string name)
+        {
+            int index = FindGenreByName(name);
+
+            if (index != -1)
+            {
+                return genreCodes[index];
+            }
+
+            if (genreCount == GenreCapacity)
+            {
+                return -1;
+            }
+
+            return StoreGenre(name);
         }
 
         static string ReadGenreName()
@@ -263,6 +296,69 @@ namespace MusicCollection
             Console.WriteLine($"Позицій: {genreCount}.");
         }
 
+        static void PrintActiveGenres()
+        {
+            Console.WriteLine("Доступні жанри:");
+
+            for (int i = 0; i < genreCount; i++)
+            {
+                if (genreActive[i])
+                {
+                    Console.WriteLine($"{genreCodes[i],4} — {genreNames[i]}");
+                }
+            }
+        }
+
+        static int ReadActiveGenreCode()
+        {
+            PrintActiveGenres();
+
+            while (true)
+            {
+                Console.Write("Код жанру зі списку: ");
+
+                if (int.TryParse(Console.ReadLine(), out int code))
+                {
+                    int index = FindGenreIndex(code);
+
+                    if (index != -1 && genreActive[index])
+                    {
+                        return code;
+                    }
+                }
+
+                Console.WriteLine("Помилка: оберіть код зі списку доступних жанрів.");
+            }
+        }
+
+        static int ReadActiveGenreCodeKeep(int current)
+        {
+            PrintActiveGenres();
+
+            while (true)
+            {
+                Console.Write($"Код жанру [{current} — {GenreName(current)}]: ");
+                string input = Console.ReadLine();
+
+                if (input == null || input.Trim().Length == 0)
+                {
+                    return current;
+                }
+
+                if (int.TryParse(input, out int code))
+                {
+                    int index = FindGenreIndex(code);
+
+                    if (index != -1 && genreActive[index])
+                    {
+                        return code;
+                    }
+                }
+
+                Console.WriteLine("Помилка: оберіть код зі списку доступних жанрів або натисніть Enter.");
+            }
+        }
+
         static void ManageGenres()
         {
             Console.WriteLine("=== Довідник жанрів ===");
@@ -308,12 +404,18 @@ namespace MusicCollection
                 return;
             }
 
+            if (CountActiveGenres() == 0)
+            {
+                Console.WriteLine("Немає доступних жанрів. Спочатку додайте жанр у довіднику (пункт 13).");
+                return;
+            }
+
             string artist = ReadText("Виконавець: ");
             string title = ReadText("Назва треку: ");
             string album = ReadText("Альбом: ");
             int year = ReadInt($"Рік випуску (1900–{DateTime.Now.Year}): ", 1900, DateTime.Now.Year);
             int duration = ReadInt("Тривалість у секундах (1–7200): ", 1, 7200);
-            int genreId = ReadInt("Код жанру (1–10): ", 1, 10);
+            int genreId = ReadActiveGenreCode();
             int playCount = ReadInt("Кількість прослуховувань (0–1000000000): ", 0, 1000000000);
 
             StoreTrack(artist, title, album, year, duration, genreId, playCount);
@@ -333,12 +435,24 @@ namespace MusicCollection
                 return;
             }
 
-            StoreTrack("Queen", "Bohemian Rhapsody", "A Night at the Opera", 1975, 354, 1, 1500000);
-            StoreTrack("Океан Ельзи", "Обійми", "Земля", 2013, 255, 1, 820000);
-            StoreTrack("The Beatles", "Yesterday", "Help!", 1965, 125, 2, 1200000);
-            StoreTrack("Pink Floyd", "Time", "The Dark Side of the Moon", 1973, 413, 1, 640000);
-            StoreTrack("Imagine Dragons", "Believer", "Evolve", 2017, 204, 2, 2100000);
-            StoreTrack("Radiohead", "Creep", "Pablo Honey", 1993, 238, 1, 950000);
+            int rock = EnsureGenre("Рок");
+            int pop = EnsureGenre("Поп");
+            EnsureGenre("Джаз");
+            EnsureGenre("Класика");
+            EnsureGenre("Електроніка");
+
+            if (rock == -1 || pop == -1)
+            {
+                Console.WriteLine("Довідник заповнений, додати тестові жанри неможливо.");
+                return;
+            }
+
+            StoreTrack("Queen", "Bohemian Rhapsody", "A Night at the Opera", 1975, 354, rock, 1500000);
+            StoreTrack("Океан Ельзи", "Обійми", "Земля", 2013, 255, rock, 820000);
+            StoreTrack("The Beatles", "Yesterday", "Help!", 1965, 125, pop, 1200000);
+            StoreTrack("Pink Floyd", "Time", "The Dark Side of the Moon", 1973, 413, rock, 640000);
+            StoreTrack("Imagine Dragons", "Believer", "Evolve", 2017, 204, pop, 2100000);
+            StoreTrack("Radiohead", "Creep", "Pablo Honey", 1993, 238, rock, 950000);
 
             Console.WriteLine($"Додано {testCount} тестових треків. Зайнято: {count} із {Capacity}.");
         }
@@ -382,7 +496,7 @@ namespace MusicCollection
             string album = ReadTextKeep($"Альбом [{albums[index]}]: ", albums[index]);
             int year = ReadIntKeep($"Рік випуску [{years[index]}]: ", years[index], 1900, DateTime.Now.Year);
             int duration = ReadIntKeep($"Тривалість у секундах [{durations[index]}]: ", durations[index], 1, 7200);
-            int genreId = ReadIntKeep($"Код жанру [{genreIds[index]}]: ", genreIds[index], 1, 10);
+            int genreId = ReadActiveGenreCodeKeep(genreIds[index]);
             int playCount = ReadIntKeep($"Кількість прослуховувань [{plays[index]}]: ", plays[index], 0, 1000000000);
 
             artists[index] = artist;
@@ -560,14 +674,14 @@ namespace MusicCollection
 
         static void PrintTableHeader()
         {
-            Console.WriteLine($"{"№",4}{"Виконавець",-22}{"Назва",-26}{"Альбом",-22}{"Рік",6}{"Трив.",8}{"Жанр",6}{"Прослух.",12}");
-            Console.WriteLine(new string('-', 106));
+            Console.WriteLine($"{"№",4}{"Виконавець",-22}{"Назва",-26}{"Альбом",-22}{"Рік",6}{"Трив.",8}  {"Жанр",-14}{"Прослух.",12}");
+            Console.WriteLine(new string('-', TableWidth));
         }
 
         static void PrintTrackRow(int i)
         {
             string time = $"{durations[i] / 60}:{durations[i] % 60:D2}";
-            Console.WriteLine($"{ids[i],4}{artists[i],-22}{titles[i],-26}{albums[i],-22}{years[i],6}{time,8}{genreIds[i],6}{plays[i],12}");
+            Console.WriteLine($"{ids[i],4}{artists[i],-22}{titles[i],-26}{albums[i],-22}{years[i],6}{time,8}  {GenreName(genreIds[i]),-14}{plays[i],12}");
         }
 
         static void PrintTracks()
@@ -587,7 +701,7 @@ namespace MusicCollection
                 PrintTrackRow(i);
             }
 
-            Console.WriteLine(new string('-', 106));
+            Console.WriteLine(new string('-', TableWidth));
             Console.WriteLine($"Записів: {count}.");
 
             int totalSeconds = CalculateTotalDuration(durations, count);
@@ -645,7 +759,7 @@ namespace MusicCollection
                 return;
             }
 
-            Console.WriteLine(new string('-', 106));
+            Console.WriteLine(new string('-', TableWidth));
             Console.WriteLine($"Знайдено: {found}.");
         }
 
@@ -689,7 +803,7 @@ namespace MusicCollection
                 return;
             }
 
-            Console.WriteLine(new string('-', 106));
+            Console.WriteLine(new string('-', TableWidth));
             Console.WriteLine($"Знайдено: {found}.");
         }
 
