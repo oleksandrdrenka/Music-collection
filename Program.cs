@@ -9,6 +9,8 @@ namespace MusicCollection
         const int GenreCapacity = 20;
         const int MaxGenreNameLength = 14;
         const int TableWidth = 116;
+        const int RowLabelWidth = 16;
+        const int CellWidth = 11;
 
         static int[] ids = new int[Capacity];
         static string[] artists = new string[Capacity];
@@ -26,6 +28,8 @@ namespace MusicCollection
         static bool[] genreActive = new bool[GenreCapacity];
         static int genreCount = 0;
         static int nextGenreCode = 1;
+
+        static string[] decadeLabels = { "до 1960", "1960-ті", "1970-ті", "1980-ті", "1990-ті", "2000-ті", "2010-ті", "2020-ті" };
 
         static void Main(string[] args)
         {
@@ -47,7 +51,7 @@ namespace MusicCollection
                     case "3": FindTracks(); Pause(); break;
                     case "4": EditTrack(); Pause(); break;
                     case "5": DeleteTrack(); Pause(); break;
-                    case "6":
+                    case "6": ShowPivot(); Pause(); break;
                     case "7":
                     case "8":
                     case "9": ShowInDevelopment(); Pause(); break;
@@ -378,6 +382,105 @@ namespace MusicCollection
                 case "0": break;
                 default: ShowInvalidChoice(); break;
             }
+        }
+
+        static int DecadeColumn(int year)
+        {
+            if (year < 1960)
+            {
+                return 0;
+            }
+
+            int column = (year - 1960) / 10 + 1;
+
+            return Math.Min(column, decadeLabels.Length - 1);
+        }
+
+        static long[,] BuildGrid(int mode)
+        {
+            long[,] grid = new long[genreCount, decadeLabels.Length];
+
+            for (int k = 0; k < count; k++)
+            {
+                int row = FindGenreIndex(genreIds[k]);
+
+                if (row >= 0)
+                {
+                    int col = DecadeColumn(years[k]);
+
+                    if (mode == 1)
+                    {
+                        grid[row, col]++;
+                    }
+                    else
+                    {
+                        grid[row, col] += plays[k];
+                    }
+                }
+            }
+
+            return grid;
+        }
+
+        static void PrintGrid(long[,] grid)
+        {
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+
+            Console.Write($"{"Жанр",-RowLabelWidth}");
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write($"{decadeLabels[j],CellWidth}");
+            }
+            Console.WriteLine();
+
+            Console.WriteLine(new string('-', RowLabelWidth + cols * CellWidth));
+
+            for (int i = 0; i < rows; i++)
+            {
+                Console.Write($"{genreNames[i],-RowLabelWidth}");
+
+                for (int j = 0; j < cols; j++)
+                {
+                    Console.Write($"{grid[i, j],CellWidth}");
+                }
+
+                Console.WriteLine();
+            }
+
+            Console.WriteLine(new string('-', RowLabelWidth + cols * CellWidth));
+        }
+
+        static void ShowPivot()
+        {
+            Console.WriteLine("=== Зведена таблиця: жанри за десятиліттями ===");
+
+            if (genreCount == 0)
+            {
+                Console.WriteLine("Довідник порожній.");
+                return;
+            }
+
+            if (count == 0)
+            {
+                Console.WriteLine("Записів поки немає.");
+                return;
+            }
+
+            int mode = ReadInt("Режим (1 — кількість треків, 2 — сума прослуховувань): ", 1, 2);
+            Console.WriteLine();
+
+            if (mode == 1)
+            {
+                Console.WriteLine("У комірках: кількість треків.");
+            }
+            else
+            {
+                Console.WriteLine("У комірках: сума прослуховувань.");
+            }
+
+            long[,] grid = BuildGrid(mode);
+            PrintGrid(grid);
         }
 
         static void StoreTrack(string artist, string title, string album, int year, int duration, int genreId, int playCount)
