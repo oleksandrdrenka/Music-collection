@@ -206,6 +206,40 @@ namespace MusicCollection
             Console.WriteLine($"Додано жанр «{name}» з кодом {code}.");
         }
 
+        static void ToggleGenre()
+        {
+            Console.WriteLine("=== Вимкнення та увімкнення жанру ===");
+
+            if (genreCount == 0)
+            {
+                Console.WriteLine("Довідник порожній.");
+                return;
+            }
+
+            PrintGenres();
+            Console.WriteLine();
+
+            int code = ReadInt("Код жанру: ", 1, int.MaxValue);
+            int index = FindGenreIndex(code);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Жанру з кодом {code} немає.");
+                return;
+            }
+
+            genreActive[index] = !genreActive[index];
+
+            if (genreActive[index])
+            {
+                Console.WriteLine($"Жанр «{genreNames[index]}» увімкнено.");
+            }
+            else
+            {
+                Console.WriteLine($"Жанр «{genreNames[index]}» вимкнено.");
+            }
+        }
+
         static void PrintGenres()
         {
             Console.WriteLine("=== Довідник жанрів ===");
@@ -234,6 +268,7 @@ namespace MusicCollection
             Console.WriteLine("=== Довідник жанрів ===");
             Console.WriteLine("1 — показати всі жанри");
             Console.WriteLine("2 — додати жанр");
+            Console.WriteLine("3 — вимкнути або увімкнути жанр");
             Console.WriteLine("0 — назад");
             Console.Write("Ваш вибір: ");
             string choice = Console.ReadLine();
@@ -243,6 +278,7 @@ namespace MusicCollection
             {
                 case "1": PrintGenres(); break;
                 case "2": AddGenre(); break;
+                case "3": ToggleGenre(); break;
                 case "0": break;
                 default: ShowInvalidChoice(); break;
             }
