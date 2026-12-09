@@ -426,29 +426,62 @@ namespace MusicCollection
         {
             int rows = grid.GetLength(0);
             int cols = grid.GetLength(1);
+            int lineWidth = RowLabelWidth + (cols + 1) * CellWidth;
+
+            long[] colTotals = new long[cols];
+            long grandTotal = 0;
 
             Console.Write($"{"Жанр",-RowLabelWidth}");
             for (int j = 0; j < cols; j++)
             {
                 Console.Write($"{decadeLabels[j],CellWidth}");
             }
-            Console.WriteLine();
+            Console.WriteLine($"{"Разом",CellWidth}");
 
-            Console.WriteLine(new string('-', RowLabelWidth + cols * CellWidth));
+            Console.WriteLine(new string('-', lineWidth));
 
             for (int i = 0; i < rows; i++)
             {
+                long rowTotal = 0;
+
                 Console.Write($"{genreNames[i],-RowLabelWidth}");
 
                 for (int j = 0; j < cols; j++)
                 {
+                    rowTotal += grid[i, j];
+                    colTotals[j] += grid[i, j];
                     Console.Write($"{grid[i, j],CellWidth}");
                 }
 
-                Console.WriteLine();
+                Console.WriteLine($"{rowTotal,CellWidth}");
+                grandTotal += rowTotal;
             }
 
-            Console.WriteLine(new string('-', RowLabelWidth + cols * CellWidth));
+            Console.WriteLine(new string('-', lineWidth));
+
+            long sumOfColTotals = 0;
+
+            Console.Write($"{"Разом",-RowLabelWidth}");
+            for (int j = 0; j < cols; j++)
+            {
+                sumOfColTotals += colTotals[j];
+                Console.Write($"{colTotals[j],CellWidth}");
+            }
+            Console.WriteLine($"{grandTotal,CellWidth}");
+
+            Console.WriteLine(new string('-', lineWidth));
+            Console.WriteLine();
+            Console.WriteLine($"Сума підсумків рядків: {grandTotal}");
+            Console.WriteLine($"Сума підсумків стовпців: {sumOfColTotals}");
+
+            if (grandTotal == sumOfColTotals)
+            {
+                Console.WriteLine("Перевірка пройдена: суми збіглися.");
+            }
+            else
+            {
+                Console.WriteLine("Помилка: суми не збіглися, перевірте обхід таблиці.");
+            }
         }
 
         static void ShowPivot()
