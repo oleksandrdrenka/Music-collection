@@ -873,12 +873,23 @@ namespace MusicCollection
                 return;
             }
 
-            string query = ReadText("Частина виконавця або назви: ");
+            Console.Write("Частина виконавця або назви: ");
+            string query = Normalize(Console.ReadLine());
+
+            if (query.Length == 0)
+            {
+                Console.WriteLine("Нічого шукати: запит порожній.");
+                return;
+            }
+
             int found = 0;
 
             for (int i = 0; i < count; i++)
             {
-                if (artists[i].Contains(query) || titles[i].Contains(query))
+                bool inArtist = artists[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                bool inTitle = titles[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+
+                if (inArtist || inTitle)
                 {
                     if (found == 0)
                     {
