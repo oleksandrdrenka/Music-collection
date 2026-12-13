@@ -943,20 +943,35 @@ namespace MusicCollection
             Console.WriteLine($"Знайдено: {found}.");
         }
 
+        static string Normalize(string input)
+        {
+            if (input == null)
+            {
+                return "";
+            }
+
+            string result = input.Trim();
+
+            while (result.Contains("  "))
+            {
+                result = result.Replace("  ", " ");
+            }
+
+            return result;
+        }
+
         static string ReadText(string prompt)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (input != null)
+                string value = Normalize(Console.ReadLine());
+
+                if (value.Length >= 2)
                 {
-                    input = input.Trim();
-                    if (input.Length >= 2)
-                    {
-                        return input;
-                    }
+                    return value;
                 }
+
                 Console.WriteLine("Помилка: введіть текст не коротший за 2 символи.");
             }
         }
@@ -966,21 +981,18 @@ namespace MusicCollection
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (input == null)
+                string value = Normalize(Console.ReadLine());
+
+                if (value.Length == 0)
                 {
                     return current;
                 }
 
-                input = input.Trim();
-                if (input.Length == 0)
+                if (value.Length >= 2)
                 {
-                    return current;
+                    return value;
                 }
-                if (input.Length >= 2)
-                {
-                    return input;
-                }
+
                 Console.WriteLine("Помилка: введіть текст не коротший за 2 символи або натисніть Enter.");
             }
         }
