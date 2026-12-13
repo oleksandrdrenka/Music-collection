@@ -8,7 +8,7 @@ namespace MusicCollection
         const int Capacity = 100;
         const int GenreCapacity = 20;
         const int MaxGenreNameLength = 14;
-        const int TableWidth = 116;
+        const int TableWidth = 117;
         const int RowLabelWidth = 16;
         const int CellWidth = 11;
 
@@ -808,16 +808,26 @@ namespace MusicCollection
             PrintTopByPlays(5);
         }
 
+        static string Fit(string value, int width)
+        {
+            if (value.Length <= width)
+            {
+                return value.PadRight(width);
+            }
+
+            return value.Substring(0, width - 1) + "…";
+        }
+
         static void PrintTableHeader()
         {
-            Console.WriteLine($"{"№",4}{"Виконавець",-22}{"Назва",-26}{"Альбом",-22}{"Рік",6}{"Трив.",8}  {"Жанр",-14}{"Прослух.",12}");
+            Console.WriteLine($"{"№",4} {"Виконавець",-21} {"Назва",-25} {"Альбом",-21} {"Рік",6}{"Трив.",8}  {"Жанр",-14}{"Прослух.",12}");
             Console.WriteLine(new string('-', TableWidth));
         }
 
         static void PrintTrackRow(int i)
         {
             string time = $"{durations[i] / 60}:{durations[i] % 60:D2}";
-            Console.WriteLine($"{ids[i],4}{artists[i],-22}{titles[i],-26}{albums[i],-22}{years[i],6}{time,8}  {GenreName(genreIds[i]),-14}{plays[i],12}");
+            Console.WriteLine($"{ids[i],4} {Fit(artists[i], 21)} {Fit(titles[i], 25)} {Fit(albums[i], 21)} {years[i],6}{time,8}  {Fit(GenreName(genreIds[i]), 14)}{plays[i],12}");
         }
 
         static void PrintTracks()
