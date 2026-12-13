@@ -8,6 +8,7 @@ namespace MusicCollection
         const int Capacity = 100;
         const int GenreCapacity = 20;
         const int MaxGenreNameLength = 14;
+        const int MaxTextLength = 60;
         const int TableWidth = 117;
         const int RowLabelWidth = 16;
         const int CellWidth = 11;
@@ -209,14 +210,16 @@ namespace MusicCollection
         {
             while (true)
             {
-                string name = ReadText("Назва жанру: ");
+                Console.Write("Назва жанру: ");
+                string name = Normalize(Console.ReadLine());
+                string error = CheckGenreName(name);
 
-                if (name.Length <= MaxGenreNameLength)
+                if (error.Length == 0)
                 {
                     return name;
                 }
 
-                Console.WriteLine($"Помилка: назва не довша за {MaxGenreNameLength} символів.");
+                Console.WriteLine($"Помилка: {error}");
             }
         }
 
@@ -981,19 +984,95 @@ namespace MusicCollection
             return result;
         }
 
+        static int CountLetters(string value)
+        {
+            int letters = 0;
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (char.IsLetter(value[i]))
+                {
+                    letters++;
+                }
+            }
+
+            return letters;
+        }
+
+        static bool LooksLikeName(string value)
+        {
+            if (value.Length < 2)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+
+                if (!char.IsLetter(c) && c != ' ' && c != '-' && c != '\'' && c != '’')
+                {
+                    return false;
+                }
+            }
+
+            return CountLetters(value) >= 2;
+        }
+
+        static string CheckText(string value)
+        {
+            if (value.Length < 2)
+            {
+                return "введіть текст не коротший за 2 символи.";
+            }
+
+            if (value.Length > MaxTextLength)
+            {
+                return $"не більше {MaxTextLength} символів.";
+            }
+
+            if (CountLetters(value) < 1)
+            {
+                return "текст має містити хоча б одну літеру.";
+            }
+
+            return "";
+        }
+
+        static string CheckGenreName(string value)
+        {
+            if (value.Length < 2)
+            {
+                return "введіть назву не коротшу за 2 символи.";
+            }
+
+            if (value.Length > MaxGenreNameLength)
+            {
+                return $"назва не довша за {MaxGenreNameLength} символів.";
+            }
+
+            if (!LooksLikeName(value))
+            {
+                return "назва може містити лише літери (не менше двох), пробіли, дефіси й апострофи.";
+            }
+
+            return "";
+        }
+
         static string ReadText(string prompt)
         {
             while (true)
             {
                 Console.Write(prompt);
                 string value = Normalize(Console.ReadLine());
+                string error = CheckText(value);
 
-                if (value.Length >= 2)
+                if (error.Length == 0)
                 {
                     return value;
                 }
 
-                Console.WriteLine("Помилка: введіть текст не коротший за 2 символи.");
+                Console.WriteLine($"Помилка: {error}");
             }
         }
 
@@ -1009,12 +1088,14 @@ namespace MusicCollection
                     return current;
                 }
 
-                if (value.Length >= 2)
+                string error = CheckText(value);
+
+                if (error.Length == 0)
                 {
                     return value;
                 }
 
-                Console.WriteLine("Помилка: введіть текст не коротший за 2 символи або натисніть Enter.");
+                Console.WriteLine($"Помилка: {error} Або натисніть Enter.");
             }
         }
 
