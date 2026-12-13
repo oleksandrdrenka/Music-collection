@@ -860,7 +860,7 @@ namespace MusicCollection
         static void FindTracks()
         {
             Console.WriteLine("=== Пошук ===");
-            Console.WriteLine("1 — за частиною виконавця або назви");
+            Console.WriteLine("1 — за текстом (виконавець, назва, альбом, жанр)");
             Console.WriteLine("2 — за діапазоном прослуховувань");
             Console.WriteLine("0 — назад");
             Console.Write("Ваш вибір: ");
@@ -876,9 +876,29 @@ namespace MusicCollection
             }
         }
 
+        static bool MatchesQuery(string value, string query, int mode)
+        {
+            if (mode == 1)
+            {
+                return value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+
+            return value.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+        }
+
+        static string AddField(string fields, string fieldName)
+        {
+            if (fields.Length == 0)
+            {
+                return fieldName;
+            }
+
+            return fields + ", " + fieldName;
+        }
+
         static void SearchByText()
         {
-            Console.WriteLine("=== Пошук за частиною тексту ===");
+            Console.WriteLine("=== Пошук за текстовими полями ===");
 
             if (count == 0)
             {
@@ -886,7 +906,7 @@ namespace MusicCollection
                 return;
             }
 
-            Console.Write("Частина виконавця або назви: ");
+            Console.Write("Запит (виконавець, назва, альбом або жанр): ");
             string query = Normalize(Console.ReadLine());
 
             if (query.Length == 0)
@@ -895,20 +915,44 @@ namespace MusicCollection
                 return;
             }
 
+            int mode = ReadInt("Режим (1 — будь-де в рядку, 2 — тільки з початку значення): ", 1, 2);
+            Console.WriteLine();
+
             int found = 0;
 
             for (int i = 0; i < count; i++)
             {
-                bool inArtist = artists[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-                bool inTitle = titles[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                string fields = "";
 
-                if (inArtist || inTitle)
+                if (MatchesQuery(artists[i], query, mode))
+                {
+                    fields = AddField(fields, "виконавець");
+                }
+
+                if (MatchesQuery(titles[i], query, mode))
+                {
+                    fields = AddField(fields, "назва");
+                }
+
+                if (MatchesQuery(albums[i], query, mode))
+                {
+                    fields = AddField(fields, "альбом");
+                }
+
+                if (MatchesQuery(GenreName(genreIds[i]), query, mode))
+                {
+                    fields = AddField(fields, "жанр");
+                }
+
+                if (fields.Length > 0)
                 {
                     if (found == 0)
                     {
                         PrintTableHeader();
                     }
+
                     PrintTrackRow(i);
+                    Console.WriteLine($"     збіг у: {fields}");
                     found++;
                 }
             }
