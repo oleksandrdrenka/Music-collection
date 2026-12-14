@@ -60,6 +60,7 @@ namespace MusicCollection
                     case "11": ShowAbout(); Pause(); break;
                     case "12": ShowSummary(); Pause(); break;
                     case "13": ManageGenres(); Pause(); break;
+                    case "14": ShowCharTable(); Pause(); break;
                     case "0": running = false; break;
                     default: ShowInvalidChoice(); Pause(); break;
                 }
@@ -86,6 +87,7 @@ namespace MusicCollection
             Console.WriteLine("11 — Про програму");
             Console.WriteLine("12 — Підсумки");
             Console.WriteLine("13 — Довідник жанрів");
+            Console.WriteLine("14 — Дослід: коди символів");
             Console.WriteLine("0 — Вихід");
             Console.WriteLine("==================================================");
             Console.Write("Ваш вибір: ");
@@ -1009,6 +1011,66 @@ namespace MusicCollection
 
             Console.WriteLine(new string('-', TableWidth));
             Console.WriteLine($"Знайдено: {found}.");
+        }
+
+        static void ShowCharTable()
+        {
+            Console.WriteLine("=== Дослід: коди символів і розмір у UTF-8 ===");
+            Console.Write("Введіть рядок (до 40 символів): ");
+            string text = Console.ReadLine();
+
+            if (text == null || text.Length == 0)
+            {
+                Console.WriteLine("Рядок порожній.");
+                return;
+            }
+
+            if (text.Length > 40)
+            {
+                Console.WriteLine("Рядок задовгий: не більше 40 символів.");
+                return;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"{"№",3} {"Символ",-8}{"Код",9}{"Байтів UTF-8",14}");
+            Console.WriteLine(new string('-', 36));
+
+            int symbols = 0;
+            int totalBytes = 0;
+            int i = 0;
+
+            while (i < text.Length)
+            {
+                string symbol;
+                int code;
+
+                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    symbol = text.Substring(i, 2);
+                    code = char.ConvertToUtf32(text[i], text[i + 1]);
+                    i += 2;
+                }
+                else
+                {
+                    symbol = text[i].ToString();
+                    code = (int)text[i];
+                    i++;
+                }
+
+                int bytes = Encoding.UTF8.GetByteCount(symbol);
+                string shown = symbol == " " ? "(пробіл)" : symbol;
+
+                symbols++;
+                totalBytes += bytes;
+
+                Console.WriteLine($"{symbols,3} {shown,-8}{code,9}{bytes,14}");
+            }
+
+            Console.WriteLine(new string('-', 36));
+            Console.WriteLine($"Символів: {symbols}.");
+            Console.WriteLine($"Елементів char (Length): {text.Length}.");
+            Console.WriteLine($"Байтів у UTF-8: {totalBytes}.");
+            Console.WriteLine($"Перевірка (GetByteCount): {Encoding.UTF8.GetByteCount(text)}.");
         }
 
         static string Normalize(string input)
