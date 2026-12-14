@@ -133,7 +133,14 @@ namespace MusicCollection
                 case "6": ShowPivot(); Pause(); break;
                 case "7":
                 case "8":
-                case "9": ShowInDevelopment(); Pause(); break;
+                case "9":
+                    if (CheckAdmin())
+                    {
+                        ShowInDevelopment();
+                    }
+
+                    Pause();
+                    break;
                 case "10": FillTestData(); Pause(); break;
                 case "11": ShowAbout(); Pause(); break;
                 case "12": ShowSummary(); Pause(); break;
@@ -148,6 +155,23 @@ namespace MusicCollection
             }
         }
 
+        static bool IsAdmin()
+        {
+            return currentUser != -1 && roles[currentUser] == RoleAdmin;
+        }
+
+        static bool CheckAdmin()
+        {
+            if (IsAdmin())
+            {
+                return true;
+            }
+
+            Console.WriteLine("Недостатньо прав: ця дія доступна лише адміністратору.");
+
+            return false;
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("==================================================");
@@ -156,18 +180,38 @@ namespace MusicCollection
             Console.WriteLine($"Користувач: {logins[currentUser]} ({roles[currentUser]})");
             Console.WriteLine("--------------------------------------------------");
             Console.WriteLine("1 — Показати всі треки");
-            Console.WriteLine("2 — Додати трек");
+
+            if (IsAdmin())
+            {
+                Console.WriteLine("2 — Додати трек");
+            }
+
             Console.WriteLine("3 — Знайти за умовою");
-            Console.WriteLine("4 — Змінити трек");
-            Console.WriteLine("5 — Видалити трек");
+
+            if (IsAdmin())
+            {
+                Console.WriteLine("4 — Змінити трек");
+                Console.WriteLine("5 — Видалити трек");
+            }
+
             Console.WriteLine("6 — Зведена таблиця");
-            Console.WriteLine("7 — Зберегти у файл");
-            Console.WriteLine("8 — Завантажити з файлу");
-            Console.WriteLine("9 — Експорт у CSV");
-            Console.WriteLine("10 — Заповнити тестовими даними");
+
+            if (IsAdmin())
+            {
+                Console.WriteLine("7 — Зберегти у файл");
+                Console.WriteLine("8 — Завантажити з файлу");
+                Console.WriteLine("9 — Експорт у CSV");
+                Console.WriteLine("10 — Заповнити тестовими даними");
+            }
+
             Console.WriteLine("11 — Про програму");
             Console.WriteLine("12 — Підсумки");
-            Console.WriteLine("13 — Довідник жанрів");
+
+            if (IsAdmin())
+            {
+                Console.WriteLine("13 — Довідник жанрів");
+            }
+
             Console.WriteLine("14 — Дослід: символи й відбитки");
             Console.WriteLine("0 — Вийти з облікового запису");
             Console.WriteLine("==================================================");
@@ -519,6 +563,11 @@ namespace MusicCollection
         {
             Console.WriteLine("=== Додавання жанру ===");
 
+            if (!CheckAdmin())
+            {
+                return;
+            }
+
             if (genreCount == GenreCapacity)
             {
                 Console.WriteLine("Довідник заповнений.");
@@ -541,6 +590,11 @@ namespace MusicCollection
         static void ToggleGenre()
         {
             Console.WriteLine("=== Вимкнення та увімкнення жанру ===");
+
+            if (!CheckAdmin())
+            {
+                return;
+            }
 
             if (genreCount == 0)
             {
@@ -660,6 +714,11 @@ namespace MusicCollection
 
         static void ManageGenres()
         {
+            if (!CheckAdmin())
+            {
+                return;
+            }
+
             Console.WriteLine("=== Довідник жанрів ===");
             Console.WriteLine("1 — показати всі жанри");
             Console.WriteLine("2 — додати жанр");
@@ -829,6 +888,11 @@ namespace MusicCollection
         {
             Console.WriteLine("=== Додавання треку ===");
 
+            if (!CheckAdmin())
+            {
+                return;
+            }
+
             if (count == Capacity)
             {
                 Console.WriteLine("Сховище заповнене, додати трек неможливо.");
@@ -857,6 +921,11 @@ namespace MusicCollection
         static void FillTestData()
         {
             Console.WriteLine("=== Заповнення тестовими даними ===");
+
+            if (!CheckAdmin())
+            {
+                return;
+            }
 
             const int testCount = 6;
 
@@ -905,6 +974,11 @@ namespace MusicCollection
         {
             Console.WriteLine("=== Зміна треку ===");
 
+            if (!CheckAdmin())
+            {
+                return;
+            }
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
@@ -944,6 +1018,11 @@ namespace MusicCollection
         static void DeleteTrack()
         {
             Console.WriteLine("=== Видалення треку ===");
+
+            if (!CheckAdmin())
+            {
+                return;
+            }
 
             if (count == 0)
             {
