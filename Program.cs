@@ -146,6 +146,7 @@ namespace MusicCollection
                 case "12": ShowSummary(); Pause(); break;
                 case "13": ManageGenres(); Pause(); break;
                 case "14": ExploreCodes(); Pause(); break;
+                case "15": ChangePassword(); Pause(); break;
                 case "0":
                     currentUser = -1;
                     Console.WriteLine("Ви вийшли з облікового запису.");
@@ -213,6 +214,7 @@ namespace MusicCollection
             }
 
             Console.WriteLine("14 — Дослід: символи й відбитки");
+            Console.WriteLine("15 — Змінити пароль");
             Console.WriteLine("0 — Вийти з облікового запису");
             Console.WriteLine("==================================================");
             Console.Write("Ваш вибір: ");
@@ -289,7 +291,7 @@ namespace MusicCollection
 
             Console.WriteLine("Сховище користувачів було порожнім.");
             Console.WriteLine("Створено першого адміністратора: логін admin, пароль admin1234.");
-            Console.WriteLine("Рекомендується змінити пароль.");
+            Console.WriteLine("Змініть пароль після входу (пункт 15).");
 
             return true;
         }
@@ -459,6 +461,51 @@ namespace MusicCollection
             Console.WriteLine("Неправильний логін або пароль.");
 
             return -1;
+        }
+
+        static void ChangePassword()
+        {
+            Console.WriteLine("=== Зміна пароля ===");
+
+            if (currentUser == -1)
+            {
+                Console.WriteLine("Спочатку увійдіть у систему.");
+                return;
+            }
+
+            string currentPassword = ReadPassword("Поточний пароль: ");
+
+            if (PasswordHash(currentPassword) != hashes[currentUser])
+            {
+                Console.WriteLine("Поточний пароль неправильний.");
+                return;
+            }
+
+            string firstPassword = ReadPassword($"Новий пароль (не менше {MinPasswordLength} символів): ");
+
+            if (firstPassword.Length < MinPasswordLength)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return;
+            }
+
+            if (PasswordHash(firstPassword) == hashes[currentUser])
+            {
+                Console.WriteLine("Новий пароль збігається зі старим.");
+                return;
+            }
+
+            string secondPassword = ReadPassword("Повторіть новий пароль: ");
+
+            if (firstPassword != secondPassword)
+            {
+                Console.WriteLine("Паролі не збігаються. Пароль не змінено.");
+                return;
+            }
+
+            hashes[currentUser] = PasswordHash(firstPassword);
+
+            Console.WriteLine("Пароль змінено.");
         }
 
         static int FindGenreIndex(int code)
