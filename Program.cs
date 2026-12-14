@@ -10,6 +10,7 @@ namespace MusicCollection
         const int UserCapacity = 20;
         const int MaxGenreNameLength = 14;
         const int MaxTextLength = 60;
+        const int MinPasswordLength = 4;
         const int TableWidth = 117;
         const int RowLabelWidth = 16;
         const int CellWidth = 11;
@@ -41,6 +42,7 @@ namespace MusicCollection
         static bool[] userActive = new bool[UserCapacity];
         static int userCount = 0;
         static int nextUserId = 1;
+        static int currentUser = -1;
 
         static string[] decadeLabels = { "до 1960", "1960-ті", "1970-ті", "1980-ті", "1990-ті", "2000-ті", "2010-ті", "2020-ті" };
 
@@ -58,32 +60,92 @@ namespace MusicCollection
 
             while (running)
             {
-                ShowMenu();
-                string choice = Console.ReadLine();
-                Console.WriteLine();
-
-                switch (choice)
+                if (currentUser == -1)
                 {
-                    case "1": PrintTracks(); Pause(); break;
-                    case "2": AddTrack(); Pause(); break;
-                    case "3": FindTracks(); Pause(); break;
-                    case "4": EditTrack(); Pause(); break;
-                    case "5": DeleteTrack(); Pause(); break;
-                    case "6": ShowPivot(); Pause(); break;
-                    case "7":
-                    case "8":
-                    case "9": ShowInDevelopment(); Pause(); break;
-                    case "10": FillTestData(); Pause(); break;
-                    case "11": ShowAbout(); Pause(); break;
-                    case "12": ShowSummary(); Pause(); break;
-                    case "13": ManageGenres(); Pause(); break;
-                    case "14": ExploreCodes(); Pause(); break;
-                    case "0": running = false; break;
-                    default: ShowInvalidChoice(); Pause(); break;
+                    running = RunStartScreen();
+                }
+                else
+                {
+                    RunSession();
                 }
             }
 
             Console.WriteLine("Роботу завершено. До побачення!");
+        }
+
+        static void ShowStartMenu()
+        {
+            Console.WriteLine("==================================================");
+            Console.WriteLine("        СИСТЕМА ОБЛІКУ «МУЗИЧНА КОЛЕКЦІЯ»        ");
+            Console.WriteLine("==================================================");
+            Console.WriteLine("Вхід у систему");
+            Console.WriteLine("1 — Увійти");
+            Console.WriteLine("2 — Зареєструватися");
+            Console.WriteLine("0 — Вийти з програми");
+            Console.WriteLine("==================================================");
+            Console.Write("Ваш вибір: ");
+        }
+
+        static bool RunStartScreen()
+        {
+            ShowStartMenu();
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1":
+                    currentUser = Login();
+
+                    if (currentUser != -1)
+                    {
+                        Console.WriteLine($"Вітаємо, {fullNames[currentUser]}! Роль: {roles[currentUser]}.");
+                    }
+
+                    Pause();
+                    return true;
+                case "2":
+                    Register();
+                    Pause();
+                    return true;
+                case "0":
+                    return false;
+                default:
+                    ShowInvalidChoice();
+                    Pause();
+                    return true;
+            }
+        }
+
+        static void RunSession()
+        {
+            ShowMenu();
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1": PrintTracks(); Pause(); break;
+                case "2": AddTrack(); Pause(); break;
+                case "3": FindTracks(); Pause(); break;
+                case "4": EditTrack(); Pause(); break;
+                case "5": DeleteTrack(); Pause(); break;
+                case "6": ShowPivot(); Pause(); break;
+                case "7":
+                case "8":
+                case "9": ShowInDevelopment(); Pause(); break;
+                case "10": FillTestData(); Pause(); break;
+                case "11": ShowAbout(); Pause(); break;
+                case "12": ShowSummary(); Pause(); break;
+                case "13": ManageGenres(); Pause(); break;
+                case "14": ExploreCodes(); Pause(); break;
+                case "0":
+                    currentUser = -1;
+                    Console.WriteLine("Ви вийшли з облікового запису.");
+                    Pause();
+                    break;
+                default: ShowInvalidChoice(); Pause(); break;
+            }
         }
 
         static void ShowMenu()
@@ -91,6 +153,8 @@ namespace MusicCollection
             Console.WriteLine("==================================================");
             Console.WriteLine("        СИСТЕМА ОБЛІКУ «МУЗИЧНА КОЛЕКЦІЯ»        ");
             Console.WriteLine("==================================================");
+            Console.WriteLine($"Користувач: {logins[currentUser]} ({roles[currentUser]})");
+            Console.WriteLine("--------------------------------------------------");
             Console.WriteLine("1 — Показати всі треки");
             Console.WriteLine("2 — Додати трек");
             Console.WriteLine("3 — Знайти за умовою");
@@ -105,7 +169,7 @@ namespace MusicCollection
             Console.WriteLine("12 — Підсумки");
             Console.WriteLine("13 — Довідник жанрів");
             Console.WriteLine("14 — Дослід: символи й відбитки");
-            Console.WriteLine("0 — Вихід");
+            Console.WriteLine("0 — Вийти з облікового запису");
             Console.WriteLine("==================================================");
             Console.Write("Ваш вибір: ");
         }
@@ -184,6 +248,173 @@ namespace MusicCollection
             Console.WriteLine("Рекомендується змінити пароль.");
 
             return true;
+        }
+
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");
+                    }
+
+                    continue;
+                }
+
+                if (!char.IsControl(key.KeyChar))
+                {
+                    password += key.KeyChar;
+                    Console.Write("*");
+                }
+            }
+        }
+
+        static int FindUserByLogin(string login)
+        {
+            for (int i = 0; i < userCount; i++)
+            {
+                if (logins[i].ToLower() == login.ToLower())
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        static string CheckLogin(string value)
+        {
+            if (value.Length < 3)
+            {
+                return "логін не коротший за 3 символи.";
+            }
+
+            if (value.Length > 20)
+            {
+                return "логін не довший за 20 символів.";
+            }
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+
+                if (!char.IsLetterOrDigit(c) && c != '_')
+                {
+                    return "логін може містити лише літери, цифри й підкреслення (без пробілів).";
+                }
+            }
+
+            return "";
+        }
+
+        static string ReadLogin()
+        {
+            while (true)
+            {
+                Console.Write("Логін: ");
+                string login = Normalize(Console.ReadLine());
+                string error = CheckLogin(login);
+
+                if (error.Length == 0)
+                {
+                    return login;
+                }
+
+                Console.WriteLine($"Помилка: {error}");
+            }
+        }
+
+        static string ReadPersonName(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string name = Normalize(Console.ReadLine());
+
+                if (name.Length < 2 || name.Length > 40)
+                {
+                    Console.WriteLine("Помилка: від 2 до 40 символів.");
+                }
+                else if (!LooksLikeName(name))
+                {
+                    Console.WriteLine("Помилка: лише літери, пробіли, дефіси й апострофи.");
+                }
+                else
+                {
+                    return name;
+                }
+            }
+        }
+
+        static bool Register()
+        {
+            Console.WriteLine("=== Реєстрація ===");
+
+            if (userCount == UserCapacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+
+            string login = ReadLogin();
+
+            if (FindUserByLogin(login) != -1)
+            {
+                Console.WriteLine("Такий логін уже зайнятий.");
+                return false;
+            }
+
+            string password = ReadPassword($"Пароль (не менше {MinPasswordLength} символів): ");
+
+            if (password.Length < MinPasswordLength)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return false;
+            }
+
+            string fullName = ReadPersonName("Прізвище та ім'я: ");
+
+            StoreUser(login, PasswordHash(password), fullName, RoleUser);
+
+            Console.WriteLine($"Користувача {login} створено з роллю «{RoleUser}». Тепер можна увійти.");
+
+            return true;
+        }
+
+        static int Login()
+        {
+            Console.WriteLine("=== Вхід ===");
+            Console.Write("Логін: ");
+            string login = Normalize(Console.ReadLine());
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (logins[i].ToLower() == login.ToLower() && hashes[i] == hash && userActive[i])
+                {
+                    return i;
+                }
+            }
+
+            Console.WriteLine("Неправильний логін або пароль.");
+
+            return -1;
         }
 
         static int FindGenreIndex(int code)
