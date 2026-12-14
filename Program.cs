@@ -7,11 +7,14 @@ namespace MusicCollection
     {
         const int Capacity = 100;
         const int GenreCapacity = 20;
+        const int UserCapacity = 20;
         const int MaxGenreNameLength = 14;
         const int MaxTextLength = 60;
         const int TableWidth = 117;
         const int RowLabelWidth = 16;
         const int CellWidth = 11;
+        const string RoleAdmin = "адміністратор";
+        const string RoleUser = "користувач";
 
         static int[] ids = new int[Capacity];
         static string[] artists = new string[Capacity];
@@ -30,12 +33,26 @@ namespace MusicCollection
         static int genreCount = 0;
         static int nextGenreCode = 1;
 
+        static int[] userIds = new int[UserCapacity];
+        static string[] logins = new string[UserCapacity];
+        static int[] hashes = new int[UserCapacity];
+        static string[] fullNames = new string[UserCapacity];
+        static string[] roles = new string[UserCapacity];
+        static bool[] userActive = new bool[UserCapacity];
+        static int userCount = 0;
+        static int nextUserId = 1;
+
         static string[] decadeLabels = { "до 1960", "1960-ті", "1970-ті", "1980-ті", "1990-ті", "2000-ті", "2010-ті", "2020-ті" };
 
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
+
+            if (EnsureFirstAdmin())
+            {
+                Pause();
+            }
 
             bool running = true;
 
@@ -60,7 +77,7 @@ namespace MusicCollection
                     case "11": ShowAbout(); Pause(); break;
                     case "12": ShowSummary(); Pause(); break;
                     case "13": ManageGenres(); Pause(); break;
-                    case "14": ShowCharTable(); Pause(); break;
+                    case "14": ExploreCodes(); Pause(); break;
                     case "0": running = false; break;
                     default: ShowInvalidChoice(); Pause(); break;
                 }
@@ -87,7 +104,7 @@ namespace MusicCollection
             Console.WriteLine("11 — Про програму");
             Console.WriteLine("12 — Підсумки");
             Console.WriteLine("13 — Довідник жанрів");
-            Console.WriteLine("14 — Дослід: коди символів");
+            Console.WriteLine("14 — Дослід: символи й відбитки");
             Console.WriteLine("0 — Вихід");
             Console.WriteLine("==================================================");
             Console.Write("Ваш вибір: ");
@@ -125,6 +142,48 @@ namespace MusicCollection
             Console.WriteLine("7. Код жанру (int)");
             Console.WriteLine("8. Кількість прослуховувань (int)");
             Console.WriteLine($"Місткість сховища: {Capacity}. Зайнято: {count}.");
+        }
+
+        static int PasswordHash(string password)
+        {
+            int hash = 7;
+
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];
+            }
+
+            return hash;
+        }
+
+        static int StoreUser(string login, int hash, string fullName, string role)
+        {
+            userIds[userCount] = nextUserId;
+            logins[userCount] = login;
+            hashes[userCount] = hash;
+            fullNames[userCount] = fullName;
+            roles[userCount] = role;
+            userActive[userCount] = true;
+            userCount++;
+            nextUserId++;
+
+            return userIds[userCount - 1];
+        }
+
+        static bool EnsureFirstAdmin()
+        {
+            if (userCount > 0)
+            {
+                return false;
+            }
+
+            StoreUser("admin", PasswordHash("admin1234"), "Адміністратор системи", RoleAdmin);
+
+            Console.WriteLine("Сховище користувачів було порожнім.");
+            Console.WriteLine("Створено першого адміністратора: логін admin, пароль admin1234.");
+            Console.WriteLine("Рекомендується змінити пароль.");
+
+            return true;
         }
 
         static int FindGenreIndex(int code)
@@ -1013,6 +1072,25 @@ namespace MusicCollection
             Console.WriteLine($"Знайдено: {found}.");
         }
 
+        static void ExploreCodes()
+        {
+            Console.WriteLine("=== Дослід: символи й відбитки ===");
+            Console.WriteLine("1 — таблиця кодів символів і розмір у UTF-8");
+            Console.WriteLine("2 — відбитки паролів: порівняння");
+            Console.WriteLine("0 — назад");
+            Console.Write("Ваш вибір: ");
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1": ShowCharTable(); break;
+                case "2": ShowHashDemo(); break;
+                case "0": break;
+                default: ShowInvalidChoice(); break;
+            }
+        }
+
         static void ShowCharTable()
         {
             Console.WriteLine("=== Дослід: коди символів і розмір у UTF-8 ===");
@@ -1071,6 +1149,57 @@ namespace MusicCollection
             Console.WriteLine($"Елементів char (Length): {text.Length}.");
             Console.WriteLine($"Байтів у UTF-8: {totalBytes}.");
             Console.WriteLine($"Перевірка (GetByteCount): {Encoding.UTF8.GetByteCount(text)}.");
+        }
+
+        static int CodeSum(string text)
+        {
+            int sum = 0;
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                sum += (int)text[i];
+            }
+
+            return sum;
+        }
+
+        static void ShowHashDemo()
+        {
+            Console.WriteLine("=== Дослід: відбиток пароля ===");
+            Console.Write("Перший пароль: ");
+            string first = Console.ReadLine() ?? "";
+            Console.Write("Другий пароль: ");
+            string second = Console.ReadLine() ?? "";
+
+            int hashFirst = PasswordHash(first);
+            int hashSecond = PasswordHash(second);
+            int sumFirst = CodeSum(first);
+            int sumSecond = CodeSum(second);
+
+            Console.WriteLine();
+            Console.WriteLine($"Відбиток першого пароля: {hashFirst}");
+            Console.WriteLine($"Відбиток другого пароля: {hashSecond}");
+
+            if (hashFirst == hashSecond)
+            {
+                Console.WriteLine("Відбитки збігаються.");
+            }
+            else
+            {
+                Console.WriteLine("Відбитки різні.");
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"Для порівняння, проста сума кодів: {sumFirst} і {sumSecond}.");
+
+            if (sumFirst == sumSecond)
+            {
+                Console.WriteLine("Суми збігаються: за сумою кодів такі паролі не відрізнити.");
+            }
+            else
+            {
+                Console.WriteLine("Суми різні.");
+            }
         }
 
         static string Normalize(string input)
