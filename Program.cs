@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Text;
 
 namespace MusicCollection
@@ -16,6 +17,9 @@ namespace MusicCollection
         const int CellWidth = 11;
         const string RoleAdmin = "адміністратор";
         const string RoleUser = "користувач";
+        const string RecordsFile = "records.txt";
+        const string GenresFile = "genres.txt";
+        const string UsersFile = "users.txt";
 
         static int[] ids = new int[Capacity];
         static string[] artists = new string[Capacity];
@@ -51,10 +55,10 @@ namespace MusicCollection
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
-            if (EnsureFirstAdmin())
-            {
-                Pause();
-            }
+            ShowDataPaths();
+            Console.WriteLine();
+            EnsureFirstAdmin();
+            Pause();
 
             bool running = true;
 
@@ -71,6 +75,19 @@ namespace MusicCollection
             }
 
             Console.WriteLine("Роботу завершено. До побачення!");
+        }
+
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static void ShowDataPaths()
+        {
+            Console.WriteLine("Файли даних:");
+            Console.WriteLine($"  записи:       {PathTo(RecordsFile)}");
+            Console.WriteLine($"  жанри:        {PathTo(GenresFile)}");
+            Console.WriteLine($"  користувачі:  {PathTo(UsersFile)}");
         }
 
         static void ShowStartMenu()
