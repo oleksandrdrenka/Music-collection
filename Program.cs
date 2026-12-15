@@ -58,6 +58,7 @@ namespace MusicCollection
 
             ShowDataPaths();
             Console.WriteLine();
+            LoadRecords(true);
             EnsureFirstAdmin();
             Pause();
 
@@ -96,6 +97,11 @@ namespace MusicCollection
             return value.ToString(CultureInfo.InvariantCulture);
         }
 
+        static bool TryParseInt(string text, out int value)
+        {
+            return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+        }
+
         static string RecordToLine(int i)
         {
             return Num(ids[i]) + ";" + artists[i] + ";" + titles[i] + ";" + albums[i] + ";"
@@ -128,6 +134,138 @@ namespace MusicCollection
                 Console.WriteLine($"Немає доступу до файлу записів: {e.Message}");
                 return false;
             }
+        }
+
+        static bool ReadDataLines(string fileName, bool atStartup, out string[] lines)
+        {
+            lines = new string[0];
+            string path = PathTo(fileName);
+
+            if (!File.Exists(path))
+            {
+                if (atStartup)
+                {
+                    Console.WriteLine($"Файл {fileName} не знайдено, починаємо з порожнього сховища.");
+                }
+                else
+                {
+                    Console.WriteLine($"Файл {fileName} не знайдено: дані не змінено.");
+                }
+
+                return false;
+            }
+
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати {fileName}: {e.Message}");
+                return false;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Немає доступу до файлу {fileName}: {e.Message}");
+                return false;
+            }
+        }
+
+        static bool TryReadRecord(string line)
+        {
+            string[] parts = line.Split(';');
+
+            if (parts.Length != 8)
+            {
+                return false;
+            }
+
+            if (!TryParseInt(parts[0], out int id) || id < 1 || FindIndexById(ids, count, id) != -1)
+            {
+                return false;
+            }
+
+            string artist = Normalize(parts[1]);
+            string title = Normalize(parts[2]);
+            string album = Normalize(parts[3]);
+
+            if (CheckText(artist).Length != 0 || CheckText(title).Length != 0 || CheckText(album).Length != 0)
+            {
+                return false;
+            }
+
+            if (!TryParseInt(parts[4], out int year) || year < 1900 || year > DateTime.Now.Year)
+            {
+                return false;
+            }
+
+            if (!TryParseInt(parts[5], out int duration) || duration < 1 || duration > 7200)
+            {
+                return false;
+            }
+
+            if (!TryParseInt(parts[6], out int genreId) || genreId < 1)
+            {
+                return false;
+            }
+
+            if (!TryParseInt(parts[7], out int playCount) || playCount < 0 || playCount > 1000000000)
+            {
+                return false;
+            }
+
+            ids[count] = id;
+            artists[count] = artist;
+            titles[count] = title;
+            albums[count] = album;
+            years[count] = year;
+            durations[count] = duration;
+            genreIds[count] = genreId;
+            plays[count] = playCount;
+            count++;
+
+            if (id >= nextId)
+            {
+                nextId = id + 1;
+            }
+
+            return true;
+        }
+
+        static bool LoadRecords(bool atStartup)
+        {
+            if (!ReadDataLines(RecordsFile, atStartup, out string[] lines))
+            {
+                return false;
+            }
+
+            count = 0;
+            nextId = 1;
+            int skipped = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                if (count == Capacity)
+                {
+                    Console.WriteLine("У файлі більше записів, ніж вміщує сховище: зайві пропущено.");
+                    break;
+                }
+
+                if (!TryReadRecord(lines[i]))
+                {
+                    skipped++;
+                }
+            }
+
+            Console.WriteLine($"Завантажено записів: {count}. Пропущено битих рядків: {skipped}.");
+
+            return true;
         }
 
         static void ShowStartMenu()
@@ -197,6 +335,13 @@ namespace MusicCollection
                     Pause();
                     break;
                 case "8":
+                    if (CheckAdmin())
+                    {
+                        LoadRecords(false);
+                    }
+
+                    Pause();
+                    break;
                 case "9":
                     if (CheckAdmin())
                     {
