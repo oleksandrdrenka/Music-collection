@@ -58,8 +58,7 @@ namespace MusicCollection
 
             ShowDataPaths();
             Console.WriteLine();
-            LoadRecords(true);
-            EnsureFirstAdmin();
+            LoadAll(true);
             Pause();
 
             bool running = true;
@@ -102,15 +101,47 @@ namespace MusicCollection
             return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
         }
 
+        static bool WriteDataLines(string fileName, string[] lines, string what)
+        {
+            string path = PathTo(fileName);
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено {what}: {lines.Length}.");
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти {fileName}: {e.Message}");
+                return false;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Немає доступу до файлу {fileName}: {e.Message}");
+                return false;
+            }
+        }
+
         static string RecordToLine(int i)
         {
             return Num(ids[i]) + ";" + artists[i] + ";" + titles[i] + ";" + albums[i] + ";"
                  + Num(years[i]) + ";" + Num(durations[i]) + ";" + Num(genreIds[i]) + ";" + Num(plays[i]);
         }
 
+        static string GenreToLine(int i)
+        {
+            return Num(genreCodes[i]) + ";" + genreNames[i] + ";" + (genreActive[i] ? "1" : "0");
+        }
+
+        static string UserToLine(int i)
+        {
+            return Num(userIds[i]) + ";" + logins[i] + ";" + Num(hashes[i]) + ";" + fullNames[i] + ";"
+                 + roles[i] + ";" + (userActive[i] ? "1" : "0");
+        }
+
         static bool SaveRecords()
         {
-            string path = PathTo(RecordsFile);
             string[] lines = new string[count];
 
             for (int i = 0; i < count; i++)
@@ -118,22 +149,40 @@ namespace MusicCollection
                 lines[i] = RecordToLine(i);
             }
 
-            try
+            return WriteDataLines(RecordsFile, lines, "записів");
+        }
+
+        static bool SaveGenres()
+        {
+            string[] lines = new string[genreCount];
+
+            for (int i = 0; i < genreCount; i++)
             {
-                File.WriteAllLines(path, lines, Encoding.UTF8);
-                Console.WriteLine($"Збережено записів: {count}.");
-                return true;
+                lines[i] = GenreToLine(i);
             }
-            catch (IOException e)
+
+            return WriteDataLines(GenresFile, lines, "жанрів");
+        }
+
+        static bool SaveUsers()
+        {
+            string[] lines = new string[userCount];
+
+            for (int i = 0; i < userCount; i++)
             {
-                Console.WriteLine($"Не вдалося зберегти записи: {e.Message}");
-                return false;
+                lines[i] = UserToLine(i);
             }
-            catch (UnauthorizedAccessException e)
-            {
-                Console.WriteLine($"Немає доступу до файлу записів: {e.Message}");
-                return false;
-            }
+
+            return WriteDataLines(UsersFile, lines, "користувачів");
+        }
+
+        static bool SaveAll()
+        {
+            bool genresOk = SaveGenres();
+            bool recordsOk = SaveRecords();
+            bool usersOk = SaveUsers();
+
+            return genresOk && recordsOk && usersOk;
         }
 
         static bool ReadDataLines(string fileName, bool atStartup, out string[] lines)
@@ -172,6 +221,45 @@ namespace MusicCollection
             }
         }
 
+        static bool TryReadGenre(string line)
+        {
+            string[] parts = line.Split(';');
+
+            if (parts.Length != 3)
+            {
+                return false;
+            }
+
+            if (!TryParseInt(parts[0], out int code) || code < 1 || FindGenreIndex(code) != -1)
+            {
+                return false;
+            }
+
+            string name = Normalize(parts[1]);
+
+            if (CheckGenreName(name).Length != 0 || FindGenreByName(name) != -1)
+            {
+                return false;
+            }
+
+            if (parts[2] != "1" && parts[2] != "0")
+            {
+                return false;
+            }
+
+            genreCodes[genreCount] = code;
+            genreNames[genreCount] = name;
+            genreActive[genreCount] = parts[2] == "1";
+            genreCount++;
+
+            if (code >= nextGenreCode)
+            {
+                nextGenreCode = code + 1;
+            }
+
+            return true;
+        }
+
         static bool TryReadRecord(string line)
         {
             string[] parts = line.Split(';');
@@ -205,7 +293,7 @@ namespace MusicCollection
                 return false;
             }
 
-            if (!TryParseInt(parts[6], out int genreId) || genreId < 1)
+            if (!TryParseInt(parts[6], out int genreId) || FindGenreIndex(genreId) == -1)
             {
                 return false;
             }
@@ -229,6 +317,102 @@ namespace MusicCollection
             {
                 nextId = id + 1;
             }
+
+            return true;
+        }
+
+        static bool TryReadUser(string line)
+        {
+            string[] parts = line.Split(';');
+
+            if (parts.Length != 6)
+            {
+                return false;
+            }
+
+            if (!TryParseInt(parts[0], out int id) || id < 1 || FindUserById(id) != -1)
+            {
+                return false;
+            }
+
+            string login = parts[1];
+
+            if (CheckLogin(login).Length != 0 || FindUserByLogin(login) != -1)
+            {
+                return false;
+            }
+
+            if (!TryParseInt(parts[2], out int hash))
+            {
+                return false;
+            }
+
+            string fullName = Normalize(parts[3]);
+
+            if (fullName.Length < 2 || fullName.Length > 40 || !LooksLikeName(fullName))
+            {
+                return false;
+            }
+
+            string role = parts[4];
+
+            if (role != RoleAdmin && role != RoleUser)
+            {
+                return false;
+            }
+
+            if (parts[5] != "1" && parts[5] != "0")
+            {
+                return false;
+            }
+
+            userIds[userCount] = id;
+            logins[userCount] = login;
+            hashes[userCount] = hash;
+            fullNames[userCount] = fullName;
+            roles[userCount] = role;
+            userActive[userCount] = parts[5] == "1";
+            userCount++;
+
+            if (id >= nextUserId)
+            {
+                nextUserId = id + 1;
+            }
+
+            return true;
+        }
+
+        static bool LoadGenres(bool atStartup)
+        {
+            if (!ReadDataLines(GenresFile, atStartup, out string[] lines))
+            {
+                return false;
+            }
+
+            genreCount = 0;
+            nextGenreCode = 1;
+            int skipped = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                if (genreCount == GenreCapacity)
+                {
+                    Console.WriteLine("У файлі більше жанрів, ніж вміщує довідник: зайві пропущено.");
+                    break;
+                }
+
+                if (!TryReadGenre(lines[i]))
+                {
+                    skipped++;
+                }
+            }
+
+            Console.WriteLine($"Завантажено жанрів: {genreCount}. Пропущено битих рядків: {skipped}.");
 
             return true;
         }
@@ -266,6 +450,82 @@ namespace MusicCollection
             Console.WriteLine($"Завантажено записів: {count}. Пропущено битих рядків: {skipped}.");
 
             return true;
+        }
+
+        static bool LoadUsers(bool atStartup)
+        {
+            if (!ReadDataLines(UsersFile, atStartup, out string[] lines))
+            {
+                return false;
+            }
+
+            userCount = 0;
+            nextUserId = 1;
+            int skipped = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                if (userCount == UserCapacity)
+                {
+                    Console.WriteLine("У файлі більше користувачів, ніж вміщує сховище: зайві пропущено.");
+                    break;
+                }
+
+                if (!TryReadUser(lines[i]))
+                {
+                    skipped++;
+                }
+            }
+
+            Console.WriteLine($"Завантажено користувачів: {userCount}. Пропущено битих рядків: {skipped}.");
+
+            return true;
+        }
+
+        static int LoadAll(bool atStartup)
+        {
+            int currentId = -1;
+
+            if (currentUser != -1)
+            {
+                currentId = userIds[currentUser];
+            }
+
+            int found = 0;
+
+            if (LoadGenres(atStartup))
+            {
+                found++;
+            }
+
+            if (LoadRecords(atStartup))
+            {
+                found++;
+            }
+
+            if (LoadUsers(atStartup))
+            {
+                found++;
+            }
+
+            EnsureFirstAdmin();
+
+            if (currentUser != -1)
+            {
+                currentUser = FindUserById(currentId);
+
+                if (currentUser == -1)
+                {
+                    Console.WriteLine("Вашого облікового запису немає в завантажених даних: виконано вихід.");
+                }
+            }
+
+            return found;
         }
 
         static void ShowStartMenu()
@@ -329,7 +589,7 @@ namespace MusicCollection
                 case "7":
                     if (CheckAdmin())
                     {
-                        SaveRecords();
+                        SaveAll();
                     }
 
                     Pause();
@@ -337,7 +597,7 @@ namespace MusicCollection
                 case "8":
                     if (CheckAdmin())
                     {
-                        LoadRecords(false);
+                        LoadAll(false);
                     }
 
                     Pause();
@@ -489,17 +749,50 @@ namespace MusicCollection
             return userIds[userCount - 1];
         }
 
+        static int FindUserById(int id)
+        {
+            for (int i = 0; i < userCount; i++)
+            {
+                if (userIds[i] == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        static bool HasActiveAdmin()
+        {
+            for (int i = 0; i < userCount; i++)
+            {
+                if (roles[i] == RoleAdmin && userActive[i])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         static bool EnsureFirstAdmin()
         {
-            if (userCount > 0)
+            if (HasActiveAdmin())
             {
+                return false;
+            }
+
+            if (FindUserByLogin("admin") != -1 || userCount == UserCapacity)
+            {
+                Console.WriteLine("У системі немає активного адміністратора, а логін admin зайнятий.");
+                Console.WriteLine($"Видаліть файл {UsersFile}, щоб почати з початку.");
                 return false;
             }
 
             StoreUser("admin", PasswordHash("admin1234"), "Адміністратор системи", RoleAdmin);
 
-            Console.WriteLine("Сховище користувачів було порожнім.");
-            Console.WriteLine("Створено першого адміністратора: логін admin, пароль admin1234.");
+            Console.WriteLine("У системі не було активного адміністратора.");
+            Console.WriteLine("Створено адміністратора: логін admin, пароль admin1234.");
             Console.WriteLine("Змініть пароль після входу (пункт 15).");
 
             return true;
