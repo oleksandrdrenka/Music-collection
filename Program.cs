@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -90,6 +91,45 @@ namespace MusicCollection
             Console.WriteLine($"  користувачі:  {PathTo(UsersFile)}");
         }
 
+        static string Num(int value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        static string RecordToLine(int i)
+        {
+            return Num(ids[i]) + ";" + artists[i] + ";" + titles[i] + ";" + albums[i] + ";"
+                 + Num(years[i]) + ";" + Num(durations[i]) + ";" + Num(genreIds[i]) + ";" + Num(plays[i]);
+        }
+
+        static bool SaveRecords()
+        {
+            string path = PathTo(RecordsFile);
+            string[] lines = new string[count];
+
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = RecordToLine(i);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено записів: {count}.");
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти записи: {e.Message}");
+                return false;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Немає доступу до файлу записів: {e.Message}");
+                return false;
+            }
+        }
+
         static void ShowStartMenu()
         {
             Console.WriteLine("==================================================");
@@ -149,6 +189,13 @@ namespace MusicCollection
                 case "5": DeleteTrack(); Pause(); break;
                 case "6": ShowPivot(); Pause(); break;
                 case "7":
+                    if (CheckAdmin())
+                    {
+                        SaveRecords();
+                    }
+
+                    Pause();
+                    break;
                 case "8":
                 case "9":
                     if (CheckAdmin())
@@ -1638,6 +1685,11 @@ namespace MusicCollection
             if (value.Length > MaxTextLength)
             {
                 return $"не більше {MaxTextLength} символів.";
+            }
+
+            if (value.Contains(";"))
+            {
+                return "символ «;» заборонений: це роздільник полів у файлі.";
             }
 
             if (CountLetters(value) < 1)
