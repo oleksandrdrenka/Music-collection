@@ -49,6 +49,8 @@ namespace MusicCollection
         static int nextUserId = 1;
         static int currentUser = -1;
 
+        static bool unsavedChanges = false;
+
         static string[] decadeLabels = { "до 1960", "1960-ті", "1970-ті", "1980-ті", "1990-ті", "2000-ті", "2010-ті", "2020-ті" };
 
         static void Main(string[] args)
@@ -75,6 +77,8 @@ namespace MusicCollection
                 }
             }
 
+            AskToSaveOnExit();
+
             Console.WriteLine("Роботу завершено. До побачення!");
         }
 
@@ -99,6 +103,11 @@ namespace MusicCollection
         static bool TryParseInt(string text, out int value)
         {
             return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+        }
+
+        static bool IsYes(string answer)
+        {
+            return answer != null && answer.Trim().ToLower() == "так";
         }
 
         static bool WriteDataLines(string fileName, string[] lines, string what)
@@ -181,8 +190,43 @@ namespace MusicCollection
             bool genresOk = SaveGenres();
             bool recordsOk = SaveRecords();
             bool usersOk = SaveUsers();
+            bool allOk = genresOk && recordsOk && usersOk;
 
-            return genresOk && recordsOk && usersOk;
+            if (allOk)
+            {
+                unsavedChanges = false;
+            }
+
+            return allOk;
+        }
+
+        static void AskToSaveOnExit()
+        {
+            if (!unsavedChanges)
+            {
+                return;
+            }
+
+            Console.Write("Є незбережені зміни. Зберегти перед виходом? (так/ні): ");
+
+            if (!IsYes(Console.ReadLine()))
+            {
+                Console.WriteLine("Зміни не збережено.");
+                return;
+            }
+
+            while (!SaveAll())
+            {
+                Console.Write("Збереження не вдалося. Спробувати ще раз? (так/ні): ");
+
+                if (!IsYes(Console.ReadLine()))
+                {
+                    Console.WriteLine("Вихід без збереження.");
+                    return;
+                }
+            }
+
+            Console.WriteLine("Усі дані збережено.");
         }
 
         static bool ReadDataLines(string fileName, bool atStartup, out string[] lines)
@@ -513,6 +557,8 @@ namespace MusicCollection
                 found++;
             }
 
+            unsavedChanges = false;
+
             EnsureFirstAdmin();
 
             if (currentUser != -1)
@@ -589,7 +635,10 @@ namespace MusicCollection
                 case "7":
                     if (CheckAdmin())
                     {
-                        SaveAll();
+                        if (SaveAll())
+                        {
+                            Console.WriteLine("Усі дані збережено.");
+                        }
                     }
 
                     Pause();
@@ -745,6 +794,7 @@ namespace MusicCollection
             userActive[userCount] = true;
             userCount++;
             nextUserId++;
+            unsavedChanges = true;
 
             return userIds[userCount - 1];
         }
@@ -1006,6 +1056,7 @@ namespace MusicCollection
             }
 
             hashes[currentUser] = PasswordHash(firstPassword);
+            unsavedChanges = true;
 
             Console.WriteLine("Пароль змінено.");
         }
@@ -1070,6 +1121,7 @@ namespace MusicCollection
             genreActive[genreCount] = true;
             genreCount++;
             nextGenreCode++;
+            unsavedChanges = true;
 
             return genreCodes[genreCount - 1];
         }
@@ -1164,6 +1216,7 @@ namespace MusicCollection
             }
 
             genreActive[index] = !genreActive[index];
+            unsavedChanges = true;
 
             if (genreActive[index])
             {
@@ -1431,6 +1484,7 @@ namespace MusicCollection
             plays[count] = playCount;
             count++;
             nextId++;
+            unsavedChanges = true;
         }
 
         static void AddTrack()
@@ -1560,6 +1614,7 @@ namespace MusicCollection
             durations[index] = duration;
             genreIds[index] = genreId;
             plays[index] = playCount;
+            unsavedChanges = true;
 
             Console.WriteLine($"Трек №{id} змінено.");
         }
@@ -1589,9 +1644,8 @@ namespace MusicCollection
             }
 
             Console.Write($"Видалити трек №{id} ({artists[index]} — {titles[index]})? (так/ні): ");
-            string answer = Console.ReadLine();
 
-            if (answer == null || answer.Trim().ToLower() != "так")
+            if (!IsYes(Console.ReadLine()))
             {
                 Console.WriteLine("Скасовано.");
                 return;
@@ -1610,6 +1664,7 @@ namespace MusicCollection
             }
 
             count--;
+            unsavedChanges = true;
 
             Console.WriteLine($"Трек №{id} видалено. Лишилося записів: {count}.");
         }
