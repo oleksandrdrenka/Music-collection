@@ -18,6 +18,7 @@ namespace MusicCollection
         const int RowLabelWidth = 16;
         const int CellWidth = 11;
         const char Separator = ';';
+        const string CsvFile = "records.csv";
         const string RoleAdmin = "адміністратор";
         const string RoleUser = "користувач";
         const string RecordsFile = "records.txt";
@@ -576,6 +577,71 @@ namespace MusicCollection
             return found;
         }
 
+        static void ExportCsv()
+        {
+            Console.WriteLine("=== Експорт у CSV ===");
+
+            string path = PathTo(CsvFile);
+            string[] lines = new string[count + 1];
+
+            lines[0] = string.Join(Separator.ToString(),
+                "Код", "Виконавець", "Назва", "Альбом", "Рік", "Тривалість", "Жанр", "Прослуховування");
+
+            for (int i = 0; i < count; i++)
+            {
+                lines[i + 1] = string.Join(Separator.ToString(),
+                    Num(ids[i]),
+                    Escape(artists[i]),
+                    Escape(titles[i]),
+                    Escape(albums[i]),
+                    Num(years[i]),
+                    Num(durations[i]),
+                    Escape(GenreName(genreIds[i])),
+                    Num(plays[i]));
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Вивантажено записів: {count}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                Console.WriteLine($"Не вдалося записати: {e.Message}");
+                Console.WriteLine("Папки для файлу не існує.");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося записати: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel.");
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Не вдалося записати: {e.Message}");
+                Console.WriteLine("Немає прав на запис у цю папку.");
+            }
+        }
+
+        static void ManageCsv()
+        {
+            Console.WriteLine("=== Обмін даними у форматі CSV ===");
+            Console.WriteLine("1 — експорт у CSV");
+            Console.WriteLine("2 — імпорт із CSV");
+            Console.WriteLine("0 — назад");
+            Console.Write("Ваш вибір: ");
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1": ExportCsv(); break;
+                case "2": ShowInDevelopment(); break;
+                case "0": break;
+                default: ShowInvalidChoice(); break;
+            }
+        }
+
         static void ShowStartMenu()
         {
             Console.WriteLine("==================================================");
@@ -656,7 +722,7 @@ namespace MusicCollection
                 case "9":
                     if (CheckAdmin())
                     {
-                        ShowInDevelopment();
+                        ManageCsv();
                     }
 
                     Pause();
@@ -721,7 +787,7 @@ namespace MusicCollection
             {
                 Console.WriteLine("7 — Зберегти у файл");
                 Console.WriteLine("8 — Завантажити з файлу");
-                Console.WriteLine("9 — Експорт у CSV");
+                Console.WriteLine("9 — Експорт/імпорт CSV");
                 Console.WriteLine("10 — Заповнити тестовими даними");
             }
 
