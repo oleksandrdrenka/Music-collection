@@ -665,6 +665,7 @@ namespace MusicCollection
             {
                 count = 0;
                 nextId = 1;
+                unsavedChanges = true;
             }
 
             int read = 0;
@@ -733,6 +734,7 @@ namespace MusicCollection
                     nextId = id + 1;
                 }
                 accepted++;
+                unsavedChanges = true;
             }
 
             Console.WriteLine($"Прочитано рядків: {read}");
@@ -742,9 +744,17 @@ namespace MusicCollection
             {
                 Console.WriteLine($"Поза межами сховища залишилося записів: {overflow} (місткість {Capacity}).");
             }
-            for (int i = 0; i < reasonCount; i++)
+            if (reasonCount > 0)
             {
-                Console.WriteLine($"  {reasons[i]}");
+                int shown = Math.Min(reasonCount, MaxReportLines);
+                for (int i = 0; i < shown; i++)
+                {
+                    Console.WriteLine($"  {reasons[i]}");
+                }
+                if (reasonCount > shown)
+                {
+                    Console.WriteLine($"  ... і ще {reasonCount - shown} рядків");
+                }
             }
         }
 
