@@ -13,9 +13,11 @@ namespace MusicCollection
         const int MaxGenreNameLength = 14;
         const int MaxTextLength = 60;
         const int MinPasswordLength = 4;
+        const int MaxCsvFields = 20;
         const int TableWidth = 117;
         const int RowLabelWidth = 16;
         const int CellWidth = 11;
+        const char Separator = ';';
         const string RoleAdmin = "адміністратор";
         const string RoleUser = "користувач";
         const string RecordsFile = "records.txt";
@@ -134,19 +136,19 @@ namespace MusicCollection
 
         static string RecordToLine(int i)
         {
-            return Num(ids[i]) + ";" + artists[i] + ";" + titles[i] + ";" + albums[i] + ";"
-                 + Num(years[i]) + ";" + Num(durations[i]) + ";" + Num(genreIds[i]) + ";" + Num(plays[i]);
+            return Num(ids[i]) + Separator + Escape(artists[i]) + Separator + Escape(titles[i]) + Separator + Escape(albums[i]) + Separator
+                 + Num(years[i]) + Separator + Num(durations[i]) + Separator + Num(genreIds[i]) + Separator + Num(plays[i]);
         }
 
         static string GenreToLine(int i)
         {
-            return Num(genreCodes[i]) + ";" + genreNames[i] + ";" + (genreActive[i] ? "1" : "0");
+            return Num(genreCodes[i]) + Separator + genreNames[i] + Separator + (genreActive[i] ? "1" : "0");
         }
 
         static string UserToLine(int i)
         {
-            return Num(userIds[i]) + ";" + logins[i] + ";" + Num(hashes[i]) + ";" + fullNames[i] + ";"
-                 + roles[i] + ";" + (userActive[i] ? "1" : "0");
+            return Num(userIds[i]) + Separator + logins[i] + Separator + Num(hashes[i]) + Separator + fullNames[i] + Separator
+                 + roles[i] + Separator + (userActive[i] ? "1" : "0");
         }
 
         static bool SaveRecords()
@@ -267,7 +269,7 @@ namespace MusicCollection
 
         static bool TryReadGenre(string line)
         {
-            string[] parts = line.Split(';');
+            string[] parts = line.Split(Separator);
 
             if (parts.Length != 3)
             {
@@ -306,9 +308,9 @@ namespace MusicCollection
 
         static bool TryReadRecord(string line)
         {
-            string[] parts = line.Split(';');
+            string[] parts = new string[MaxCsvFields];
 
-            if (parts.Length != 8)
+            if (!SplitCsvLine(line, parts, out int fieldCount, out _) || fieldCount != 8)
             {
                 return false;
             }
@@ -367,7 +369,7 @@ namespace MusicCollection
 
         static bool TryReadUser(string line)
         {
-            string[] parts = line.Split(';');
+            string[] parts = line.Split(Separator);
 
             if (parts.Length != 6)
             {
@@ -2133,6 +2135,101 @@ namespace MusicCollection
             return result;
         }
 
+        static string Escape(string value)
+        {
+            if (value == null)
+            {
+                return "";
+            }
+
+            bool needQuotes = value.IndexOf(Separator) >= 0
+                           || value.Contains("\"")
+                           || value.Contains("\n")
+                           || value.Contains("\r");
+
+            if (!needQuotes)
+            {
+                return value;
+            }
+
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+
+        static bool SplitCsvLine(string line, string[] fields, out int fieldCount, out string error)
+        {
+            fieldCount = 0;
+            error = "";
+            int i = 0;
+
+            while (true)
+            {
+                string field = "";
+
+                if (i < line.Length && line[i] == '"')
+                {
+                    i++;
+                    bool closed = false;
+
+                    while (i < line.Length)
+                    {
+                        if (line[i] == '"')
+                        {
+                            if (i + 1 < line.Length && line[i + 1] == '"')
+                            {
+                                field += '"';
+                                i += 2;
+                            }
+                            else
+                            {
+                                closed = true;
+                                i++;
+                                break;
+                            }
+                        }
+                        else
+                        {
+                            field += line[i];
+                            i++;
+                        }
+                    }
+
+                    if (!closed)
+                    {
+                        error = "незакрита лапка";
+                        return false;
+                    }
+
+                    if (i < line.Length && line[i] != Separator)
+                    {
+                        error = "після закритої лапки є зайві символи";
+                        return false;
+                    }
+                }
+                else
+                {
+                    while (i < line.Length && line[i] != Separator)
+                    {
+                        field += line[i];
+                        i++;
+                    }
+                }
+
+                if (fieldCount < fields.Length)
+                {
+                    fields[fieldCount] = field;
+                }
+
+                fieldCount++;
+
+                if (i >= line.Length)
+                {
+                    return true;
+                }
+
+                i++;
+            }
+        }
+
         static int CountLetters(string value)
         {
             int letters = 0;
@@ -2178,11 +2275,6 @@ namespace MusicCollection
             if (value.Length > MaxTextLength)
             {
                 return $"не більше {MaxTextLength} символів.";
-            }
-
-            if (value.Contains(";"))
-            {
-                return "символ «;» заборонений: це роздільник полів у файлі.";
             }
 
             if (CountLetters(value) < 1)
