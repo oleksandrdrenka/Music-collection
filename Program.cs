@@ -51,24 +51,20 @@ namespace MusicCollection
         static bool[] userActive = new bool[UserCapacity];
         static int userCount = 0;
         static int nextUserId = 1;
+
         static int currentUser = -1;
-
         static bool unsavedChanges = false;
-
         static string[] decadeLabels = { "до 1960", "1960-ті", "1970-ті", "1980-ті", "1990-ті", "2000-ті", "2010-ті", "2020-ті" };
 
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
-
             ShowDataPaths();
             Console.WriteLine();
             LoadAll(true);
             Pause();
-
             bool running = true;
-
             while (running)
             {
                 if (currentUser == -1)
@@ -80,9 +76,7 @@ namespace MusicCollection
                     RunSession();
                 }
             }
-
             AskToSaveOnExit();
-
             Console.WriteLine("Роботу завершено. До побачення!");
         }
 
@@ -117,12 +111,16 @@ namespace MusicCollection
         static bool WriteDataLines(string fileName, string[] lines, string what)
         {
             string path = PathTo(fileName);
-
             try
             {
                 File.WriteAllLines(path, lines, Encoding.UTF8);
                 Console.WriteLine($"Збережено {what}: {lines.Length}.");
                 return true;
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                Console.WriteLine($"Папки для файлу {fileName} не існує: {e.Message}");
+                return false;
             }
             catch (IOException e)
             {
@@ -156,36 +154,30 @@ namespace MusicCollection
         static bool SaveRecords()
         {
             string[] lines = new string[count];
-
             for (int i = 0; i < count; i++)
             {
                 lines[i] = RecordToLine(i);
             }
-
             return WriteDataLines(RecordsFile, lines, "записів");
         }
 
         static bool SaveGenres()
         {
             string[] lines = new string[genreCount];
-
             for (int i = 0; i < genreCount; i++)
             {
                 lines[i] = GenreToLine(i);
             }
-
             return WriteDataLines(GenresFile, lines, "жанрів");
         }
 
         static bool SaveUsers()
         {
             string[] lines = new string[userCount];
-
             for (int i = 0; i < userCount; i++)
             {
                 lines[i] = UserToLine(i);
             }
-
             return WriteDataLines(UsersFile, lines, "користувачів");
         }
 
@@ -195,12 +187,10 @@ namespace MusicCollection
             bool recordsOk = SaveRecords();
             bool usersOk = SaveUsers();
             bool allOk = genresOk && recordsOk && usersOk;
-
             if (allOk)
             {
                 unsavedChanges = false;
             }
-
             return allOk;
         }
 
@@ -210,26 +200,21 @@ namespace MusicCollection
             {
                 return;
             }
-
             Console.Write("Є незбережені зміни. Зберегти перед виходом? (так/ні): ");
-
             if (!IsYes(Console.ReadLine()))
             {
                 Console.WriteLine("Зміни не збережено.");
                 return;
             }
-
             while (!SaveAll())
             {
                 Console.Write("Збереження не вдалося. Спробувати ще раз? (так/ні): ");
-
                 if (!IsYes(Console.ReadLine()))
                 {
                     Console.WriteLine("Вихід без збереження.");
                     return;
                 }
             }
-
             Console.WriteLine("Усі дані збережено.");
         }
 
@@ -237,7 +222,6 @@ namespace MusicCollection
         {
             lines = new string[0];
             string path = PathTo(fileName);
-
             if (!File.Exists(path))
             {
                 if (atStartup)
@@ -248,14 +232,17 @@ namespace MusicCollection
                 {
                     Console.WriteLine($"Файл {fileName} не знайдено: дані не змінено.");
                 }
-
                 return false;
             }
-
             try
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
                 return true;
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                Console.WriteLine($"Папки для файлу {fileName} не існує: {e.Message}");
+                return false;
             }
             catch (IOException e)
             {
@@ -272,85 +259,68 @@ namespace MusicCollection
         static bool TryReadGenre(string line)
         {
             string[] parts = line.Split(Separator);
-
             if (parts.Length != 3)
             {
                 return false;
             }
-
             if (!TryParseInt(parts[0], out int code) || code < 1 || FindGenreIndex(code) != -1)
             {
                 return false;
             }
-
             string name = Normalize(parts[1]);
-
             if (CheckGenreName(name).Length != 0 || FindGenreByName(name) != -1)
             {
                 return false;
             }
-
             if (parts[2] != "1" && parts[2] != "0")
             {
                 return false;
             }
-
             genreCodes[genreCount] = code;
             genreNames[genreCount] = name;
             genreActive[genreCount] = parts[2] == "1";
             genreCount++;
-
             if (code >= nextGenreCode)
             {
                 nextGenreCode = code + 1;
             }
-
             return true;
         }
 
         static bool TryReadRecord(string line)
         {
             string[] parts = new string[MaxCsvFields];
-
             if (!SplitCsvLine(line, parts, out int fieldCount, out _) || fieldCount != 8)
             {
                 return false;
             }
-
             if (!TryParseInt(parts[0], out int id) || id < 1 || FindIndexById(ids, count, id) != -1)
             {
                 return false;
             }
-
             string artist = Normalize(parts[1]);
             string title = Normalize(parts[2]);
             string album = Normalize(parts[3]);
-
             if (CheckText(artist).Length != 0 || CheckText(title).Length != 0 || CheckText(album).Length != 0)
             {
                 return false;
             }
-
             if (!TryParseInt(parts[4], out int year) || year < 1900 || year > DateTime.Now.Year)
             {
                 return false;
             }
-
             if (!TryParseInt(parts[5], out int duration) || duration < 1 || duration > 7200)
             {
                 return false;
             }
-
             if (!TryParseInt(parts[6], out int genreId) || FindGenreIndex(genreId) == -1)
             {
                 return false;
             }
-
             if (!TryParseInt(parts[7], out int playCount) || playCount < 0 || playCount > 1000000000)
             {
                 return false;
             }
-
             ids[count] = id;
             artists[count] = artist;
             titles[count] = title;
@@ -360,60 +330,47 @@ namespace MusicCollection
             genreIds[count] = genreId;
             plays[count] = playCount;
             count++;
-
             if (id >= nextId)
             {
                 nextId = id + 1;
             }
-
             return true;
         }
 
         static bool TryReadUser(string line)
         {
             string[] parts = line.Split(Separator);
-
             if (parts.Length != 6)
             {
                 return false;
             }
-
             if (!TryParseInt(parts[0], out int id) || id < 1 || FindUserById(id) != -1)
             {
                 return false;
             }
-
             string login = parts[1];
-
             if (CheckLogin(login).Length != 0 || FindUserByLogin(login) != -1)
             {
                 return false;
             }
-
             if (!TryParseInt(parts[2], out int hash))
             {
                 return false;
             }
-
             string fullName = Normalize(parts[3]);
-
             if (fullName.Length < 2 || fullName.Length > 40 || !LooksLikeName(fullName))
             {
                 return false;
             }
-
             string role = parts[4];
-
             if (role != RoleAdmin && role != RoleUser)
             {
                 return false;
             }
-
             if (parts[5] != "1" && parts[5] != "0")
             {
                 return false;
             }
-
             userIds[userCount] = id;
             logins[userCount] = login;
             hashes[userCount] = hash;
@@ -421,12 +378,10 @@ namespace MusicCollection
             roles[userCount] = role;
             userActive[userCount] = parts[5] == "1";
             userCount++;
-
             if (id >= nextUserId)
             {
                 nextUserId = id + 1;
             }
-
             return true;
         }
 
@@ -436,32 +391,26 @@ namespace MusicCollection
             {
                 return false;
             }
-
             genreCount = 0;
             nextGenreCode = 1;
             int skipped = 0;
-
             for (int i = 0; i < lines.Length; i++)
             {
                 if (lines[i].Trim().Length == 0)
                 {
                     continue;
                 }
-
                 if (genreCount == GenreCapacity)
                 {
                     Console.WriteLine("У файлі більше жанрів, ніж вміщує довідник: зайві пропущено.");
                     break;
                 }
-
                 if (!TryReadGenre(lines[i]))
                 {
                     skipped++;
                 }
             }
-
             Console.WriteLine($"Завантажено жанрів: {genreCount}. Пропущено битих рядків: {skipped}.");
-
             return true;
         }
 
@@ -471,32 +420,26 @@ namespace MusicCollection
             {
                 return false;
             }
-
             count = 0;
             nextId = 1;
             int skipped = 0;
-
             for (int i = 0; i < lines.Length; i++)
             {
                 if (lines[i].Trim().Length == 0)
                 {
                     continue;
                 }
-
                 if (count == Capacity)
                 {
                     Console.WriteLine("У файлі більше записів, ніж вміщує сховище: зайві пропущено.");
                     break;
                 }
-
                 if (!TryReadRecord(lines[i]))
                 {
                     skipped++;
                 }
             }
-
             Console.WriteLine($"Завантажено записів: {count}. Пропущено битих рядків: {skipped}.");
-
             return true;
         }
 
@@ -506,88 +449,69 @@ namespace MusicCollection
             {
                 return false;
             }
-
             userCount = 0;
             nextUserId = 1;
             int skipped = 0;
-
             for (int i = 0; i < lines.Length; i++)
             {
                 if (lines[i].Trim().Length == 0)
                 {
                     continue;
                 }
-
                 if (userCount == UserCapacity)
                 {
                     Console.WriteLine("У файлі більше користувачів, ніж вміщує сховище: зайві пропущено.");
                     break;
                 }
-
                 if (!TryReadUser(lines[i]))
                 {
                     skipped++;
                 }
             }
-
             Console.WriteLine($"Завантажено користувачів: {userCount}. Пропущено битих рядків: {skipped}.");
-
             return true;
         }
 
         static int LoadAll(bool atStartup)
         {
             int currentId = -1;
-
             if (currentUser != -1)
             {
                 currentId = userIds[currentUser];
             }
-
             int found = 0;
-
             if (LoadGenres(atStartup))
             {
                 found++;
             }
-
             if (LoadRecords(atStartup))
             {
                 found++;
             }
-
             if (LoadUsers(atStartup))
             {
                 found++;
             }
-
             unsavedChanges = false;
-
             EnsureFirstAdmin();
-
             if (currentUser != -1)
             {
                 currentUser = FindUserById(currentId);
-
                 if (currentUser == -1)
                 {
                     Console.WriteLine("Вашого облікового запису немає в завантажених даних: виконано вихід.");
                 }
             }
-
             return found;
         }
 
         static void ExportCsv()
         {
             Console.WriteLine("=== Експорт у CSV ===");
-
             string path = PathTo(CsvFile);
             string[] lines = new string[count + 1];
-
             lines[0] = string.Join(Separator.ToString(),
                 "Код", "Виконавець", "Назва", "Альбом", "Рік", "Тривалість", "Жанр", "Прослуховування");
-
             for (int i = 0; i < count; i++)
             {
                 lines[i + 1] = string.Join(Separator.ToString(),
@@ -600,7 +524,6 @@ namespace MusicCollection
                     Escape(GenreName(genreIds[i])),
                     Num(plays[i]));
             }
-
             try
             {
                 File.WriteAllLines(path, lines, Encoding.UTF8);
@@ -632,83 +555,86 @@ namespace MusicCollection
         {
             id = 0; artist = ""; title = ""; album = ""; year = 0; duration = 0; genreId = 0; playCount = 0;
             reason = "";
-
             if (fieldCount != 8)
             {
                 reason = $"полів {fieldCount} замість 8";
                 return false;
             }
-
             if (!TryParseInt(parts[0], out id) || id < 1)
             {
                 reason = $"«{parts[0]}» не є номером";
                 return false;
             }
-
             artist = Normalize(parts[1]);
             title = Normalize(parts[2]);
             album = Normalize(parts[3]);
-
             string textError = CheckText(artist);
             if (textError.Length != 0)
             {
                 reason = $"виконавець: {textError}";
                 return false;
             }
-
             textError = CheckText(title);
             if (textError.Length != 0)
             {
                 reason = $"назва: {textError}";
                 return false;
             }
-
             textError = CheckText(album);
             if (textError.Length != 0)
             {
                 reason = $"альбом: {textError}";
                 return false;
             }
-
             if (!TryParseInt(parts[4], out year) || year < 1900 || year > DateTime.Now.Year)
             {
                 reason = $"рік «{parts[4]}» некоректний";
                 return false;
             }
-
             if (!TryParseInt(parts[5], out duration) || duration < 1 || duration > 7200)
             {
                 reason = $"тривалість «{parts[5]}» некоректна";
                 return false;
             }
-
             string genreName = Normalize(parts[6]);
             int genreIndex = FindGenreByName(genreName);
-
             if (genreIndex == -1)
             {
                 reason = $"жанру «{genreName}» немає в довіднику";
                 return false;
             }
-
             genreId = genreCodes[genreIndex];
-
             if (!TryParseInt(parts[7], out playCount) || playCount < 0 || playCount > 1000000000)
             {
                 reason = $"прослуховування «{parts[7]}» некоректні";
                 return false;
             }
-
             return true;
         }
 
         static void ImportCsv()
         {
             Console.WriteLine("=== Імпорт із CSV ===");
+            Console.WriteLine("Оберіть режим імпорту:");
+            Console.WriteLine("1 — додати прочитане до наявних записів");
+            Console.WriteLine("2 — замінити наявні записи даними з файлу");
+            Console.WriteLine("0 — скасувати");
+            Console.Write("Ваш вибір: ");
+            string mode = Console.ReadLine();
+            Console.WriteLine();
+            if (mode == "0")
+            {
+                Console.WriteLine("Імпорт скасовано.");
+                return;
+            }
+            if (mode != "1" && mode != "2")
+            {
+                ShowInvalidChoice();
+                return;
+            }
 
             string path = PathTo(CsvFile);
             string[] lines;
-
             try
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
@@ -735,9 +661,16 @@ namespace MusicCollection
                 return;
             }
 
+            if (mode == "2")
+            {
+                count = 0;
+                nextId = 1;
+            }
+
             int read = 0;
             int accepted = 0;
             int rejected = 0;
+            int overflow = 0;
             string[] reasons = new string[lines.Length];
             int reasonCount = 0;
 
@@ -747,9 +680,7 @@ namespace MusicCollection
                 {
                     continue;
                 }
-
                 string[] parts = new string[MaxCsvFields];
-
                 if (!SplitCsvLine(lines[i], parts, out int fieldCount, out string splitError))
                 {
                     read++;
@@ -758,14 +689,11 @@ namespace MusicCollection
                     reasonCount++;
                     continue;
                 }
-
                 if (i == 0 && !TryParseInt(parts[0], out _))
                 {
                     continue;
                 }
-
                 read++;
-
                 if (!TryParseImportRecord(parts, fieldCount,
                         out int id, out string artist, out string title, out string album,
                         out int year, out int duration, out int genreId, out int playCount,
@@ -776,15 +704,14 @@ namespace MusicCollection
                     reasonCount++;
                     continue;
                 }
-
                 if (count == Capacity)
                 {
+                    overflow++;
                     rejected++;
-                    reasons[reasonCount] = $"рядок {i + 1}: сховище заповнене";
+                    reasons[reasonCount] = $"рядок {i + 1}: перевищено місткість сховища ({Capacity})";
                     reasonCount++;
                     continue;
                 }
-
                 if (FindIndexById(ids, count, id) != -1)
                 {
                     rejected++;
@@ -792,7 +719,6 @@ namespace MusicCollection
                     reasonCount++;
                     continue;
                 }
-
                 ids[count] = id;
                 artists[count] = artist;
                 titles[count] = title;
@@ -802,33 +728,23 @@ namespace MusicCollection
                 genreIds[count] = genreId;
                 plays[count] = playCount;
                 count++;
-
                 if (id >= nextId)
                 {
                     nextId = id + 1;
                 }
-
                 accepted++;
-                unsavedChanges = true;
             }
 
             Console.WriteLine($"Прочитано рядків: {read}");
             Console.WriteLine($"Прийнято: {accepted}");
             Console.WriteLine($"Відкинуто: {rejected}");
-
-            if (reasonCount > 0)
+            if (overflow > 0)
             {
-                int shown = Math.Min(reasonCount, MaxReportLines);
-
-                for (int i = 0; i < shown; i++)
-                {
-                    Console.WriteLine($"  {reasons[i]}");
-                }
-
-                if (reasonCount > shown)
-                {
-                    Console.WriteLine($"  ... і ще {reasonCount - shown} рядків");
-                }
+                Console.WriteLine($"Поза межами сховища залишилося записів: {overflow} (місткість {Capacity}).");
+            }
+            for (int i = 0; i < reasonCount; i++)
+            {
+                Console.WriteLine($"  {reasons[i]}");
             }
         }
 
@@ -841,7 +757,6 @@ namespace MusicCollection
             Console.Write("Ваш вибір: ");
             string choice = Console.ReadLine();
             Console.WriteLine();
-
             switch (choice)
             {
                 case "1": ExportCsv(); break;
@@ -869,17 +784,14 @@ namespace MusicCollection
             ShowStartMenu();
             string choice = Console.ReadLine();
             Console.WriteLine();
-
             switch (choice)
             {
                 case "1":
                     currentUser = Login();
-
                     if (currentUser != -1)
                     {
                         Console.WriteLine($"Вітаємо, {fullNames[currentUser]}! Роль: {roles[currentUser]}.");
                     }
-
                     Pause();
                     return true;
                 case "2":
@@ -900,7 +812,6 @@ namespace MusicCollection
             ShowMenu();
             string choice = Console.ReadLine();
             Console.WriteLine();
-
             switch (choice)
             {
                 case "1": PrintTracks(); Pause(); break;
@@ -917,7 +828,6 @@ namespace MusicCollection
                             Console.WriteLine("Усі дані збережено.");
                         }
                     }
-
                     Pause();
                     break;
                 case "8":
@@ -925,7 +835,6 @@ namespace MusicCollection
                     {
                         LoadAll(false);
                     }
-
                     Pause();
                     break;
                 case "9":
@@ -933,7 +842,6 @@ namespace MusicCollection
                     {
                         ManageCsv();
                     }
-
                     Pause();
                     break;
                 case "10": FillTestData(); Pause(); break;
@@ -962,9 +870,7 @@ namespace MusicCollection
             {
                 return true;
             }
-
             Console.WriteLine("Недостатньо прав: ця дія доступна лише адміністратору.");
-
             return false;
         }
 
@@ -976,22 +882,17 @@ namespace MusicCollection
             Console.WriteLine($"Користувач: {logins[currentUser]} ({roles[currentUser]})");
             Console.WriteLine("--------------------------------------------------");
             Console.WriteLine("1 — Показати всі треки");
-
             if (IsAdmin())
             {
                 Console.WriteLine("2 — Додати трек");
             }
-
             Console.WriteLine("3 — Знайти за умовою");
-
             if (IsAdmin())
             {
                 Console.WriteLine("4 — Змінити трек");
                 Console.WriteLine("5 — Видалити трек");
             }
-
             Console.WriteLine("6 — Зведена таблиця");
-
             if (IsAdmin())
             {
                 Console.WriteLine("7 — Зберегти у файл");
@@ -999,15 +900,12 @@ namespace MusicCollection
                 Console.WriteLine("9 — Експорт/імпорт CSV");
                 Console.WriteLine("10 — Заповнити тестовими даними");
             }
-
             Console.WriteLine("11 — Про програму");
             Console.WriteLine("12 — Підсумки");
-
             if (IsAdmin())
             {
                 Console.WriteLine("13 — Довідник жанрів");
             }
-
             Console.WriteLine("14 — Дослід: символи й відбитки");
             Console.WriteLine("15 — Змінити пароль");
             Console.WriteLine("0 — Вийти з облікового запису");
@@ -1052,12 +950,10 @@ namespace MusicCollection
         static int PasswordHash(string password)
         {
             int hash = 7;
-
             for (int i = 0; i < password.Length; i++)
             {
                 hash = hash * 31 + (int)password[i];
             }
-
             return hash;
         }
 
@@ -1072,7 +968,6 @@ namespace MusicCollection
             userCount++;
             nextUserId++;
             unsavedChanges = true;
-
             return userIds[userCount - 1];
         }
 
@@ -1085,7 +980,6 @@ namespace MusicCollection
                     return i;
                 }
             }
-
             return -1;
         }
 
@@ -1098,7 +992,6 @@ namespace MusicCollection
                     return true;
                 }
             }
-
             return false;
         }
 
@@ -1108,20 +1001,16 @@ namespace MusicCollection
             {
                 return false;
             }
-
             if (FindUserByLogin("admin") != -1 || userCount == UserCapacity)
             {
                 Console.WriteLine("У системі немає активного адміністратора, а логін admin зайнятий.");
                 Console.WriteLine($"Видаліть файл {UsersFile}, щоб почати з початку.");
                 return false;
             }
-
             StoreUser("admin", PasswordHash("admin1234"), "Адміністратор системи", RoleAdmin);
-
             Console.WriteLine("У системі не було активного адміністратора.");
             Console.WriteLine("Створено адміністратора: логін admin, пароль admin1234.");
             Console.WriteLine("Змініть пароль після входу (пункт 15).");
-
             return true;
         }
 
@@ -1129,17 +1018,14 @@ namespace MusicCollection
         {
             Console.Write(prompt);
             string password = "";
-
             while (true)
             {
                 ConsoleKeyInfo key = Console.ReadKey(true);
-
                 if (key.Key == ConsoleKey.Enter)
                 {
                     Console.WriteLine();
                     return password;
                 }
-
                 if (key.Key == ConsoleKey.Backspace)
                 {
                     if (password.Length > 0)
@@ -1147,10 +1033,8 @@ namespace MusicCollection
                         password = password.Substring(0, password.Length - 1);
                         Console.Write("\b \b");
                     }
-
                     continue;
                 }
-
                 if (!char.IsControl(key.KeyChar))
                 {
                     password += key.KeyChar;
@@ -1168,7 +1052,6 @@ namespace MusicCollection
                     return i;
                 }
             }
-
             return -1;
         }
 
@@ -1178,22 +1061,18 @@ namespace MusicCollection
             {
                 return "логін не коротший за 3 символи.";
             }
-
             if (value.Length > 20)
             {
                 return "логін не довший за 20 символів.";
             }
-
             for (int i = 0; i < value.Length; i++)
             {
                 char c = value[i];
-
                 if (!char.IsLetterOrDigit(c) && c != '_')
                 {
                     return "логін може містити лише літери, цифри й підкреслення (без пробілів).";
                 }
             }
-
             return "";
         }
 
@@ -1204,12 +1083,10 @@ namespace MusicCollection
                 Console.Write("Логін: ");
                 string login = Normalize(Console.ReadLine());
                 string error = CheckLogin(login);
-
                 if (error.Length == 0)
                 {
                     return login;
                 }
-
                 Console.WriteLine($"Помилка: {error}");
             }
         }
@@ -1220,7 +1097,6 @@ namespace MusicCollection
             {
                 Console.Write(prompt);
                 string name = Normalize(Console.ReadLine());
-
                 if (name.Length < 2 || name.Length > 40)
                 {
                     Console.WriteLine("Помилка: від 2 до 40 символів.");
@@ -1239,35 +1115,26 @@ namespace MusicCollection
         static bool Register()
         {
             Console.WriteLine("=== Реєстрація ===");
-
             if (userCount == UserCapacity)
             {
                 Console.WriteLine("Більше користувачів додати не можна.");
                 return false;
             }
-
             string login = ReadLogin();
-
             if (FindUserByLogin(login) != -1)
             {
                 Console.WriteLine("Такий логін уже зайнятий.");
                 return false;
             }
-
             string password = ReadPassword($"Пароль (не менше {MinPasswordLength} символів): ");
-
             if (password.Length < MinPasswordLength)
             {
                 Console.WriteLine("Пароль закороткий.");
                 return false;
             }
-
             string fullName = ReadPersonName("Прізвище та ім'я: ");
-
             StoreUser(login, PasswordHash(password), fullName, RoleUser);
-
             Console.WriteLine($"Користувача {login} створено з роллю «{RoleUser}». Тепер можна увійти.");
-
             return true;
         }
 
@@ -1278,7 +1145,6 @@ namespace MusicCollection
             string login = Normalize(Console.ReadLine());
             string password = ReadPassword("Пароль: ");
             int hash = PasswordHash(password);
-
             for (int i = 0; i < userCount; i++)
             {
                 if (logins[i].ToLower() == login.ToLower() && hashes[i] == hash && userActive[i])
@@ -1286,55 +1152,43 @@ namespace MusicCollection
                     return i;
                 }
             }
-
             Console.WriteLine("Неправильний логін або пароль.");
-
             return -1;
         }
 
         static void ChangePassword()
         {
             Console.WriteLine("=== Зміна пароля ===");
-
             if (currentUser == -1)
             {
                 Console.WriteLine("Спочатку увійдіть у систему.");
                 return;
             }
-
             string currentPassword = ReadPassword("Поточний пароль: ");
-
             if (PasswordHash(currentPassword) != hashes[currentUser])
             {
                 Console.WriteLine("Поточний пароль неправильний.");
                 return;
             }
-
             string firstPassword = ReadPassword($"Новий пароль (не менше {MinPasswordLength} символів): ");
-
             if (firstPassword.Length < MinPasswordLength)
             {
                 Console.WriteLine("Пароль закороткий.");
                 return;
             }
-
             if (PasswordHash(firstPassword) == hashes[currentUser])
             {
                 Console.WriteLine("Новий пароль збігається зі старим.");
                 return;
             }
-
             string secondPassword = ReadPassword("Повторіть новий пароль: ");
-
             if (firstPassword != secondPassword)
             {
                 Console.WriteLine("Паролі не збігаються. Пароль не змінено.");
                 return;
             }
-
             hashes[currentUser] = PasswordHash(firstPassword);
             unsavedChanges = true;
-
             Console.WriteLine("Пароль змінено.");
         }
 
@@ -1347,7 +1201,6 @@ namespace MusicCollection
                     return i;
                 }
             }
-
             return -1;
         }
 
@@ -1360,26 +1213,22 @@ namespace MusicCollection
                     return i;
                 }
             }
-
             return -1;
         }
 
         static string GenreName(int code)
         {
             int index = FindGenreIndex(code);
-
             if (index == -1)
             {
                 return "(невідома)";
             }
-
             return genreNames[index];
         }
 
         static int CountActiveGenres()
         {
             int active = 0;
-
             for (int i = 0; i < genreCount; i++)
             {
                 if (genreActive[i])
@@ -1387,7 +1236,6 @@ namespace MusicCollection
                     active++;
                 }
             }
-
             return active;
         }
 
@@ -1399,24 +1247,20 @@ namespace MusicCollection
             genreCount++;
             nextGenreCode++;
             unsavedChanges = true;
-
             return genreCodes[genreCount - 1];
         }
 
         static int EnsureGenre(string name)
         {
             int index = FindGenreByName(name);
-
             if (index != -1)
             {
                 return genreCodes[index];
             }
-
             if (genreCount == GenreCapacity)
             {
                 return -1;
             }
-
             return StoreGenre(name);
         }
 
@@ -1427,12 +1271,10 @@ namespace MusicCollection
                 Console.Write("Назва жанру: ");
                 string name = Normalize(Console.ReadLine());
                 string error = CheckGenreName(name);
-
                 if (error.Length == 0)
                 {
                     return name;
                 }
-
                 Console.WriteLine($"Помилка: {error}");
             }
         }
@@ -1440,61 +1282,48 @@ namespace MusicCollection
         static void AddGenre()
         {
             Console.WriteLine("=== Додавання жанру ===");
-
             if (!CheckAdmin())
             {
                 return;
             }
-
             if (genreCount == GenreCapacity)
             {
                 Console.WriteLine("Довідник заповнений.");
                 return;
             }
-
             string name = ReadGenreName();
-
             if (FindGenreByName(name) != -1)
             {
                 Console.WriteLine("Такий жанр уже є.");
                 return;
             }
-
             int code = StoreGenre(name);
-
             Console.WriteLine($"Додано жанр «{name}» з кодом {code}.");
         }
 
         static void ToggleGenre()
         {
             Console.WriteLine("=== Вимкнення та увімкнення жанру ===");
-
             if (!CheckAdmin())
             {
                 return;
             }
-
             if (genreCount == 0)
             {
                 Console.WriteLine("Довідник порожній.");
                 return;
             }
-
             PrintGenres();
             Console.WriteLine();
-
             int code = ReadInt("Код жанру: ", 1, int.MaxValue);
             int index = FindGenreIndex(code);
-
             if (index == -1)
             {
                 Console.WriteLine($"Жанру з кодом {code} немає.");
                 return;
             }
-
             genreActive[index] = !genreActive[index];
             unsavedChanges = true;
-
             if (genreActive[index])
             {
                 Console.WriteLine($"Жанр «{genreNames[index]}» увімкнено.");
@@ -1508,22 +1337,18 @@ namespace MusicCollection
         static void PrintGenres()
         {
             Console.WriteLine("=== Довідник жанрів ===");
-
             if (genreCount == 0)
             {
                 Console.WriteLine("Довідник порожній.");
                 return;
             }
-
             Console.WriteLine($"{"Код",4}  {"Назва",-16}{"Стан",-10}");
             Console.WriteLine(new string('-', 32));
-
             for (int i = 0; i < genreCount; i++)
             {
                 string state = genreActive[i] ? "активний" : "вимкнений";
                 Console.WriteLine($"{genreCodes[i],4}  {genreNames[i],-16}{state,-10}");
             }
-
             Console.WriteLine(new string('-', 32));
             Console.WriteLine($"Позицій: {genreCount}.");
         }
@@ -1531,7 +1356,6 @@ namespace MusicCollection
         static void PrintActiveGenres()
         {
             Console.WriteLine("Доступні жанри:");
-
             for (int i = 0; i < genreCount; i++)
             {
                 if (genreActive[i])
@@ -1544,21 +1368,17 @@ namespace MusicCollection
         static int ReadActiveGenreCode()
         {
             PrintActiveGenres();
-
             while (true)
             {
                 Console.Write("Код жанру зі списку: ");
-
                 if (int.TryParse(Console.ReadLine(), out int code))
                 {
                     int index = FindGenreIndex(code);
-
                     if (index != -1 && genreActive[index])
                     {
                         return code;
                     }
                 }
-
                 Console.WriteLine("Помилка: оберіть код зі списку доступних жанрів.");
             }
         }
@@ -1566,27 +1386,22 @@ namespace MusicCollection
         static int ReadActiveGenreCodeKeep(int current)
         {
             PrintActiveGenres();
-
             while (true)
             {
                 Console.Write($"Код жанру [{current} — {GenreName(current)}]: ");
                 string input = Console.ReadLine();
-
                 if (input == null || input.Trim().Length == 0)
                 {
                     return current;
                 }
-
                 if (int.TryParse(input, out int code))
                 {
                     int index = FindGenreIndex(code);
-
                     if (index != -1 && genreActive[index])
                     {
                         return code;
                     }
                 }
-
                 Console.WriteLine("Помилка: оберіть код зі списку доступних жанрів або натисніть Enter.");
             }
         }
@@ -1597,7 +1412,6 @@ namespace MusicCollection
             {
                 return;
             }
-
             Console.WriteLine("=== Довідник жанрів ===");
             Console.WriteLine("1 — показати всі жанри");
             Console.WriteLine("2 — додати жанр");
@@ -1606,7 +1420,6 @@ namespace MusicCollection
             Console.Write("Ваш вибір: ");
             string choice = Console.ReadLine();
             Console.WriteLine();
-
             switch (choice)
             {
                 case "1": PrintGenres(); break;
@@ -1623,24 +1436,19 @@ namespace MusicCollection
             {
                 return 0;
             }
-
             int column = (year - 1960) / 10 + 1;
-
             return Math.Min(column, decadeLabels.Length - 1);
         }
 
         static long[,] BuildGrid(int mode)
         {
             long[,] grid = new long[genreCount, decadeLabels.Length];
-
             for (int k = 0; k < count; k++)
             {
                 int row = FindGenreIndex(genreIds[k]);
-
                 if (row >= 0)
                 {
                     int col = DecadeColumn(years[k]);
-
                     if (mode == 1)
                     {
                         grid[row, col]++;
@@ -1651,7 +1459,6 @@ namespace MusicCollection
                     }
                 }
             }
-
             return grid;
         }
 
@@ -1660,40 +1467,30 @@ namespace MusicCollection
             int rows = grid.GetLength(0);
             int cols = grid.GetLength(1);
             int lineWidth = RowLabelWidth + (cols + 1) * CellWidth;
-
             long[] colTotals = new long[cols];
             long grandTotal = 0;
-
             Console.Write($"{"Жанр",-RowLabelWidth}");
             for (int j = 0; j < cols; j++)
             {
                 Console.Write($"{decadeLabels[j],CellWidth}");
             }
             Console.WriteLine($"{"Разом",CellWidth}");
-
             Console.WriteLine(new string('-', lineWidth));
-
             for (int i = 0; i < rows; i++)
             {
                 long rowTotal = 0;
-
                 Console.Write($"{genreNames[i],-RowLabelWidth}");
-
                 for (int j = 0; j < cols; j++)
                 {
                     rowTotal += grid[i, j];
                     colTotals[j] += grid[i, j];
                     Console.Write($"{grid[i, j],CellWidth}");
                 }
-
                 Console.WriteLine($"{rowTotal,CellWidth}");
                 grandTotal += rowTotal;
             }
-
             Console.WriteLine(new string('-', lineWidth));
-
             long sumOfColTotals = 0;
-
             Console.Write($"{"Разом",-RowLabelWidth}");
             for (int j = 0; j < cols; j++)
             {
@@ -1701,12 +1498,10 @@ namespace MusicCollection
                 Console.Write($"{colTotals[j],CellWidth}");
             }
             Console.WriteLine($"{grandTotal,CellWidth}");
-
             Console.WriteLine(new string('-', lineWidth));
             Console.WriteLine();
             Console.WriteLine($"Сума підсумків рядків: {grandTotal}");
             Console.WriteLine($"Сума підсумків стовпців: {sumOfColTotals}");
-
             if (grandTotal == sumOfColTotals)
             {
                 Console.WriteLine("Перевірка пройдена: суми збіглися.");
@@ -1720,22 +1515,18 @@ namespace MusicCollection
         static void ShowPivot()
         {
             Console.WriteLine("=== Зведена таблиця: жанри за десятиліттями ===");
-
             if (genreCount == 0)
             {
                 Console.WriteLine("Довідник порожній.");
                 return;
             }
-
             if (count == 0)
             {
                 Console.WriteLine("Записів поки немає.");
                 return;
             }
-
             int mode = ReadInt("Режим (1 — кількість треків, 2 — сума прослуховувань): ", 1, 2);
             Console.WriteLine();
-
             if (mode == 1)
             {
                 Console.WriteLine("У комірках: кількість треків.");
@@ -1744,7 +1535,6 @@ namespace MusicCollection
             {
                 Console.WriteLine("У комірках: сума прослуховувань.");
             }
-
             long[,] grid = BuildGrid(mode);
             PrintGrid(grid);
         }
@@ -1767,24 +1557,20 @@ namespace MusicCollection
         static void AddTrack()
         {
             Console.WriteLine("=== Додавання треку ===");
-
             if (!CheckAdmin())
             {
                 return;
             }
-
             if (count == Capacity)
             {
                 Console.WriteLine("Сховище заповнене, додати трек неможливо.");
                 return;
             }
-
             if (CountActiveGenres() == 0)
             {
                 Console.WriteLine("Немає доступних жанрів. Спочатку додайте жанр у довіднику (пункт 13).");
                 return;
             }
-
             string artist = ReadText("Виконавець: ");
             string title = ReadText("Назва треку: ");
             string album = ReadText("Альбом: ");
@@ -1792,48 +1578,39 @@ namespace MusicCollection
             int duration = ReadInt("Тривалість у секундах (1–7200): ", 1, 7200);
             int genreId = ReadActiveGenreCode();
             int playCount = ReadInt("Кількість прослуховувань (0–1000000000): ", 0, 1000000000);
-
             StoreTrack(artist, title, album, year, duration, genreId, playCount);
-
             Console.WriteLine($"Додано трек №{ids[count - 1]}.");
         }
 
         static void FillTestData()
         {
             Console.WriteLine("=== Заповнення тестовими даними ===");
-
             if (!CheckAdmin())
             {
                 return;
             }
-
             const int testCount = 6;
-
             if (count + testCount > Capacity)
             {
                 Console.WriteLine($"Недостатньо місця: потрібно {testCount}, вільно {Capacity - count}.");
                 return;
             }
-
             int rock = EnsureGenre("Рок");
             int pop = EnsureGenre("Поп");
             EnsureGenre("Джаз");
             EnsureGenre("Класика");
             EnsureGenre("Електроніка");
-
             if (rock == -1 || pop == -1)
             {
                 Console.WriteLine("Довідник заповнений, додати тестові жанри неможливо.");
                 return;
             }
-
             StoreTrack("Queen", "Bohemian Rhapsody", "A Night at the Opera", 1975, 354, rock, 1500000);
             StoreTrack("Океан Ельзи", "Обійми", "Земля", 2013, 255, rock, 820000);
             StoreTrack("The Beatles", "Yesterday", "Help!", 1965, 125, pop, 1200000);
             StoreTrack("Pink Floyd", "Time", "The Dark Side of the Moon", 1973, 413, rock, 640000);
             StoreTrack("Imagine Dragons", "Believer", "Evolve", 2017, 204, pop, 2100000);
             StoreTrack("Radiohead", "Creep", "Pablo Honey", 1993, 238, rock, 950000);
-
             Console.WriteLine($"Додано {testCount} тестових треків. Зайнято: {count} із {Capacity}.");
         }
 
@@ -1846,36 +1623,29 @@ namespace MusicCollection
                     return i;
                 }
             }
-
             return -1;
         }
 
         static void EditTrack()
         {
             Console.WriteLine("=== Зміна треку ===");
-
             if (!CheckAdmin())
             {
                 return;
             }
-
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
                 return;
             }
-
             int id = ReadInt("Номер треку: ", 1, int.MaxValue);
             int index = FindIndexById(ids, count, id);
-
             if (index == -1)
             {
                 Console.WriteLine($"Треку №{id} немає.");
                 return;
             }
-
             Console.WriteLine("Порожній Enter лишає поточне значення.");
-
             string artist = ReadTextKeep($"Виконавець [{artists[index]}]: ", artists[index]);
             string title = ReadTextKeep($"Назва треку [{titles[index]}]: ", titles[index]);
             string album = ReadTextKeep($"Альбом [{albums[index]}]: ", albums[index]);
@@ -1883,7 +1653,6 @@ namespace MusicCollection
             int duration = ReadIntKeep($"Тривалість у секундах [{durations[index]}]: ", durations[index], 1, 7200);
             int genreId = ReadActiveGenreCodeKeep(genreIds[index]);
             int playCount = ReadIntKeep($"Кількість прослуховувань [{plays[index]}]: ", plays[index], 0, 1000000000);
-
             artists[index] = artist;
             titles[index] = title;
             albums[index] = album;
@@ -1892,42 +1661,34 @@ namespace MusicCollection
             genreIds[index] = genreId;
             plays[index] = playCount;
             unsavedChanges = true;
-
             Console.WriteLine($"Трек №{id} змінено.");
         }
 
         static void DeleteTrack()
         {
             Console.WriteLine("=== Видалення треку ===");
-
             if (!CheckAdmin())
             {
                 return;
             }
-
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
                 return;
             }
-
             int id = ReadInt("Номер треку: ", 1, int.MaxValue);
             int index = FindIndexById(ids, count, id);
-
             if (index == -1)
             {
                 Console.WriteLine($"Треку №{id} немає.");
                 return;
             }
-
             Console.Write($"Видалити трек №{id} ({artists[index]} — {titles[index]})? (так/ні): ");
-
             if (!IsYes(Console.ReadLine()))
             {
                 Console.WriteLine("Скасовано.");
                 return;
             }
-
             for (int i = index; i < count - 1; i++)
             {
                 ids[i] = ids[i + 1];
@@ -1939,22 +1700,18 @@ namespace MusicCollection
                 genreIds[i] = genreIds[i + 1];
                 plays[i] = plays[i + 1];
             }
-
             count--;
             unsavedChanges = true;
-
             Console.WriteLine($"Трек №{id} видалено. Лишилося записів: {count}.");
         }
 
         static int CalculateTotalDuration(int[] trackDurations, int trackCount)
         {
             int total = 0;
-
             for (int i = 0; i < trackCount; i++)
             {
                 total += trackDurations[i];
             }
-
             return total;
         }
 
@@ -1963,7 +1720,6 @@ namespace MusicCollection
             int hours = totalSeconds / 3600;
             int minutes = totalSeconds % 3600 / 60;
             int seconds = totalSeconds % 60;
-
             return $"{hours} год {minutes:D2} хв {seconds:D2} с";
         }
 
@@ -1981,36 +1737,30 @@ namespace MusicCollection
             minPlays = 0;
             minId = 0;
             averagePlays = 0;
-
             if (trackCount == 0)
             {
                 return;
             }
-
             maxPlays = trackPlays[0];
             maxId = trackIds[0];
             minPlays = trackPlays[0];
             minId = trackIds[0];
             long playsSum = 0;
-
             for (int i = 0; i < trackCount; i++)
             {
                 totalDuration += trackDurations[i];
                 playsSum += trackPlays[i];
-
                 if (trackPlays[i] > maxPlays)
                 {
                     maxPlays = trackPlays[i];
                     maxId = trackIds[i];
                 }
-
                 if (trackPlays[i] < minPlays)
                 {
                     minPlays = trackPlays[i];
                     minId = trackIds[i];
                 }
             }
-
             averagePlays = (double)playsSum / trackCount;
         }
 
@@ -2018,13 +1768,10 @@ namespace MusicCollection
         {
             int limit = Math.Min(top, count);
             bool[] taken = new bool[count];
-
             Console.WriteLine($"Топ за прослуховуваннями (до {top}):");
-
             for (int rank = 1; rank <= limit; rank++)
             {
                 int best = -1;
-
                 for (int i = 0; i < count; i++)
                 {
                     if (!taken[i] && (best == -1 || plays[i] > plays[best]))
@@ -2032,7 +1779,6 @@ namespace MusicCollection
                         best = i;
                     }
                 }
-
                 taken[best] = true;
                 Console.WriteLine($"{rank}. {artists[best]} — {titles[best]}: {plays[best]}");
             }
@@ -2041,19 +1787,16 @@ namespace MusicCollection
         static void ShowSummary()
         {
             Console.WriteLine("=== Підсумки ===");
-
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє, підсумків немає.");
                 return;
             }
-
             ComputeSummary(ids, durations, plays, count,
                 out int recordCount, out int totalDuration,
                 out int maxPlays, out int maxId,
                 out int minPlays, out int minId,
                 out double averagePlays);
-
             Console.WriteLine($"Кількість треків: {recordCount}");
             Console.WriteLine($"Загальна тривалість колекції: {FormatDuration(totalDuration)} ({totalDuration} с)");
             Console.WriteLine($"Найбільше прослуховувань: {maxPlays} (трек №{maxId})");
@@ -2069,7 +1812,6 @@ namespace MusicCollection
             {
                 return value.PadRight(width);
             }
-
             return value.Substring(0, width - 1) + "…";
         }
 
@@ -2088,23 +1830,18 @@ namespace MusicCollection
         static void PrintTracks()
         {
             Console.WriteLine("=== Усі треки ===");
-
             if (count == 0)
             {
                 Console.WriteLine("Записів поки немає.");
                 return;
             }
-
             PrintTableHeader();
-
             for (int i = 0; i < count; i++)
             {
                 PrintTrackRow(i);
             }
-
             Console.WriteLine(new string('-', TableWidth));
             Console.WriteLine($"Записів: {count}.");
-
             int totalSeconds = CalculateTotalDuration(durations, count);
             Console.WriteLine($"Загальна тривалість колекції: {FormatDuration(totalSeconds)} ({totalSeconds} с).");
         }
@@ -2118,7 +1855,6 @@ namespace MusicCollection
             Console.Write("Ваш вибір: ");
             string choice = Console.ReadLine();
             Console.WriteLine();
-
             switch (choice)
             {
                 case "1": SearchByText(); break;
@@ -2134,7 +1870,6 @@ namespace MusicCollection
             {
                 return value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
             }
-
             return value.StartsWith(query, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -2144,77 +1879,62 @@ namespace MusicCollection
             {
                 return fieldName;
             }
-
             return fields + ", " + fieldName;
         }
 
         static void SearchByText()
         {
             Console.WriteLine("=== Пошук за текстовими полями ===");
-
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
                 return;
             }
-
             Console.Write("Запит (виконавець, назва, альбом або жанр): ");
             string query = Normalize(Console.ReadLine());
-
             if (query.Length == 0)
             {
                 Console.WriteLine("Нічого шукати: запит порожній.");
                 return;
             }
-
             int mode = ReadInt("Режим (1 — будь-де в рядку, 2 — тільки з початку значення): ", 1, 2);
             Console.WriteLine();
-
             int found = 0;
-
             for (int i = 0; i < count; i++)
             {
                 string fields = "";
-
                 if (MatchesQuery(artists[i], query, mode))
                 {
                     fields = AddField(fields, "виконавець");
                 }
-
                 if (MatchesQuery(titles[i], query, mode))
                 {
                     fields = AddField(fields, "назва");
                 }
-
                 if (MatchesQuery(albums[i], query, mode))
                 {
                     fields = AddField(fields, "альбом");
                 }
-
                 if (MatchesQuery(GenreName(genreIds[i]), query, mode))
                 {
                     fields = AddField(fields, "жанр");
                 }
-
                 if (fields.Length > 0)
                 {
                     if (found == 0)
                     {
                         PrintTableHeader();
                     }
-
                     PrintTrackRow(i);
                     Console.WriteLine($"     збіг у: {fields}");
                     found++;
                 }
             }
-
             if (found == 0)
             {
                 Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
                 return;
             }
-
             Console.WriteLine(new string('-', TableWidth));
             Console.WriteLine($"Знайдено: {found}.");
         }
@@ -2222,24 +1942,19 @@ namespace MusicCollection
         static void SearchByRange()
         {
             Console.WriteLine("=== Пошук за діапазоном прослуховувань ===");
-
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
                 return;
             }
-
             int from = ReadInt("Прослуховувань від (0–1000000000): ", 0, 1000000000);
             int to = ReadInt("Прослуховувань до (0–1000000000): ", 0, 1000000000);
-
             if (from > to)
             {
                 Console.WriteLine("Помилка: нижня межа більша за верхню.");
                 return;
             }
-
             int found = 0;
-
             for (int i = 0; i < count; i++)
             {
                 if (plays[i] >= from && plays[i] <= to)
@@ -2252,13 +1967,11 @@ namespace MusicCollection
                     found++;
                 }
             }
-
             if (found == 0)
             {
                 Console.WriteLine($"Треків із прослуховуваннями від {from} до {to} не знайдено.");
                 return;
             }
-
             Console.WriteLine(new string('-', TableWidth));
             Console.WriteLine($"Знайдено: {found}.");
         }
@@ -2272,7 +1985,6 @@ namespace MusicCollection
             Console.Write("Ваш вибір: ");
             string choice = Console.ReadLine();
             Console.WriteLine();
-
             switch (choice)
             {
                 case "1": ShowCharTable(); break;
@@ -2287,32 +1999,26 @@ namespace MusicCollection
             Console.WriteLine("=== Дослід: коди символів і розмір у UTF-8 ===");
             Console.Write("Введіть рядок (до 40 символів): ");
             string text = Console.ReadLine();
-
             if (text == null || text.Length == 0)
             {
                 Console.WriteLine("Рядок порожній.");
                 return;
             }
-
             if (text.Length > 40)
             {
                 Console.WriteLine("Рядок задовгий: не більше 40 символів.");
                 return;
             }
-
             Console.WriteLine();
             Console.WriteLine($"{"№",3} {"Символ",-8}{"Код",9}{"Байтів UTF-8",14}");
             Console.WriteLine(new string('-', 36));
-
             int symbols = 0;
             int totalBytes = 0;
             int i = 0;
-
             while (i < text.Length)
             {
                 string symbol;
                 int code;
-
                 if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
                 {
                     symbol = text.Substring(i, 2);
@@ -2325,16 +2031,12 @@ namespace MusicCollection
                     code = (int)text[i];
                     i++;
                 }
-
                 int bytes = Encoding.UTF8.GetByteCount(symbol);
                 string shown = symbol == " " ? "(пробіл)" : symbol;
-
                 symbols++;
                 totalBytes += bytes;
-
                 Console.WriteLine($"{symbols,3} {shown,-8}{code,9}{bytes,14}");
             }
-
             Console.WriteLine(new string('-', 36));
             Console.WriteLine($"Символів: {symbols}.");
             Console.WriteLine($"Елементів char (Length): {text.Length}.");
@@ -2345,12 +2047,10 @@ namespace MusicCollection
         static int CodeSum(string text)
         {
             int sum = 0;
-
             for (int i = 0; i < text.Length; i++)
             {
                 sum += (int)text[i];
             }
-
             return sum;
         }
 
@@ -2361,16 +2061,13 @@ namespace MusicCollection
             string first = Console.ReadLine() ?? "";
             Console.Write("Другий пароль: ");
             string second = Console.ReadLine() ?? "";
-
             int hashFirst = PasswordHash(first);
             int hashSecond = PasswordHash(second);
             int sumFirst = CodeSum(first);
             int sumSecond = CodeSum(second);
-
             Console.WriteLine();
             Console.WriteLine($"Відбиток першого пароля: {hashFirst}");
             Console.WriteLine($"Відбиток другого пароля: {hashSecond}");
-
             if (hashFirst == hashSecond)
             {
                 Console.WriteLine("Відбитки збігаються.");
@@ -2379,10 +2076,8 @@ namespace MusicCollection
             {
                 Console.WriteLine("Відбитки різні.");
             }
-
             Console.WriteLine();
             Console.WriteLine($"Для порівняння, проста сума кодів: {sumFirst} і {sumSecond}.");
-
             if (sumFirst == sumSecond)
             {
                 Console.WriteLine("Суми збігаються: за сумою кодів такі паролі не відрізнити.");
@@ -2399,14 +2094,11 @@ namespace MusicCollection
             {
                 return "";
             }
-
             string result = input.Trim();
-
             while (result.Contains("  "))
             {
                 result = result.Replace("  ", " ");
             }
-
             return result;
         }
 
@@ -2416,17 +2108,14 @@ namespace MusicCollection
             {
                 return "";
             }
-
             bool needQuotes = value.IndexOf(Separator) >= 0
                            || value.Contains("\"")
                            || value.Contains("\n")
                            || value.Contains("\r");
-
             if (!needQuotes)
             {
                 return value;
             }
-
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
@@ -2435,16 +2124,13 @@ namespace MusicCollection
             fieldCount = 0;
             error = "";
             int i = 0;
-
             while (true)
             {
                 string field = "";
-
                 if (i < line.Length && line[i] == '"')
                 {
                     i++;
                     bool closed = false;
-
                     while (i < line.Length)
                     {
                         if (line[i] == '"')
@@ -2467,13 +2153,11 @@ namespace MusicCollection
                             i++;
                         }
                     }
-
                     if (!closed)
                     {
                         error = "незакрита лапка";
                         return false;
                     }
-
                     if (i < line.Length && line[i] != Separator)
                     {
                         error = "після закритої лапки є зайві символи";
@@ -2488,19 +2172,15 @@ namespace MusicCollection
                         i++;
                     }
                 }
-
                 if (fieldCount < fields.Length)
                 {
                     fields[fieldCount] = field;
                 }
-
                 fieldCount++;
-
                 if (i >= line.Length)
                 {
                     return true;
                 }
-
                 i++;
             }
         }
@@ -2508,7 +2188,6 @@ namespace MusicCollection
         static int CountLetters(string value)
         {
             int letters = 0;
-
             for (int i = 0; i < value.Length; i++)
             {
                 if (char.IsLetter(value[i]))
@@ -2516,7 +2195,6 @@ namespace MusicCollection
                     letters++;
                 }
             }
-
             return letters;
         }
 
@@ -2526,17 +2204,14 @@ namespace MusicCollection
             {
                 return false;
             }
-
             for (int i = 0; i < value.Length; i++)
             {
                 char c = value[i];
-
                 if (!char.IsLetter(c) && c != ' ' && c != '-' && c != '\'' && c != '’')
                 {
                     return false;
                 }
             }
-
             return CountLetters(value) >= 2;
         }
 
@@ -2546,17 +2221,14 @@ namespace MusicCollection
             {
                 return "введіть текст не коротший за 2 символи.";
             }
-
             if (value.Length > MaxTextLength)
             {
                 return $"не більше {MaxTextLength} символів.";
             }
-
             if (CountLetters(value) < 1)
             {
                 return "текст має містити хоча б одну літеру.";
             }
-
             return "";
         }
 
@@ -2566,17 +2238,14 @@ namespace MusicCollection
             {
                 return "введіть назву не коротшу за 2 символи.";
             }
-
             if (value.Length > MaxGenreNameLength)
             {
                 return $"назва не довша за {MaxGenreNameLength} символів.";
             }
-
             if (!LooksLikeName(value))
             {
                 return "назва може містити лише літери (не менше двох), пробіли, дефіси й апострофи.";
             }
-
             return "";
         }
 
@@ -2587,12 +2256,10 @@ namespace MusicCollection
                 Console.Write(prompt);
                 string value = Normalize(Console.ReadLine());
                 string error = CheckText(value);
-
                 if (error.Length == 0)
                 {
                     return value;
                 }
-
                 Console.WriteLine($"Помилка: {error}");
             }
         }
@@ -2603,19 +2270,15 @@ namespace MusicCollection
             {
                 Console.Write(prompt);
                 string value = Normalize(Console.ReadLine());
-
                 if (value.Length == 0)
                 {
                     return current;
                 }
-
                 string error = CheckText(value);
-
                 if (error.Length == 0)
                 {
                     return value;
                 }
-
                 Console.WriteLine($"Помилка: {error} Або натисніть Enter.");
             }
         }
