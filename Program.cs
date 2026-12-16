@@ -14,6 +14,7 @@ namespace MusicCollection
         const int MaxTextLength = 60;
         const int MinPasswordLength = 4;
         const int MaxCsvFields = 20;
+        const int MaxReportLines = 15;
         const int TableWidth = 117;
         const int RowLabelWidth = 16;
         const int CellWidth = 11;
@@ -623,6 +624,214 @@ namespace MusicCollection
             }
         }
 
+        static bool TryParseImportRecord(
+            string[] parts, int fieldCount,
+            out int id, out string artist, out string title, out string album,
+            out int year, out int duration, out int genreId, out int playCount,
+            out string reason)
+        {
+            id = 0; artist = ""; title = ""; album = ""; year = 0; duration = 0; genreId = 0; playCount = 0;
+            reason = "";
+
+            if (fieldCount != 8)
+            {
+                reason = $"полів {fieldCount} замість 8";
+                return false;
+            }
+
+            if (!TryParseInt(parts[0], out id) || id < 1)
+            {
+                reason = $"«{parts[0]}» не є номером";
+                return false;
+            }
+
+            artist = Normalize(parts[1]);
+            title = Normalize(parts[2]);
+            album = Normalize(parts[3]);
+
+            string textError = CheckText(artist);
+            if (textError.Length != 0)
+            {
+                reason = $"виконавець: {textError}";
+                return false;
+            }
+
+            textError = CheckText(title);
+            if (textError.Length != 0)
+            {
+                reason = $"назва: {textError}";
+                return false;
+            }
+
+            textError = CheckText(album);
+            if (textError.Length != 0)
+            {
+                reason = $"альбом: {textError}";
+                return false;
+            }
+
+            if (!TryParseInt(parts[4], out year) || year < 1900 || year > DateTime.Now.Year)
+            {
+                reason = $"рік «{parts[4]}» некоректний";
+                return false;
+            }
+
+            if (!TryParseInt(parts[5], out duration) || duration < 1 || duration > 7200)
+            {
+                reason = $"тривалість «{parts[5]}» некоректна";
+                return false;
+            }
+
+            string genreName = Normalize(parts[6]);
+            int genreIndex = FindGenreByName(genreName);
+
+            if (genreIndex == -1)
+            {
+                reason = $"жанру «{genreName}» немає в довіднику";
+                return false;
+            }
+
+            genreId = genreCodes[genreIndex];
+
+            if (!TryParseInt(parts[7], out playCount) || playCount < 0 || playCount > 1000000000)
+            {
+                reason = $"прослуховування «{parts[7]}» некоректні";
+                return false;
+            }
+
+            return true;
+        }
+
+        static void ImportCsv()
+        {
+            Console.WriteLine("=== Імпорт із CSV ===");
+
+            string path = PathTo(CsvFile);
+            string[] lines;
+
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine($"Файл {CsvFile} не знайдено.");
+                return;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine($"Папки для файлу {CsvFile} не існує.");
+                return;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати {CsvFile}: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel.");
+                return;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Немає доступу до файлу {CsvFile}: {e.Message}");
+                return;
+            }
+
+            int read = 0;
+            int accepted = 0;
+            int rejected = 0;
+            string[] reasons = new string[lines.Length];
+            int reasonCount = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                string[] parts = new string[MaxCsvFields];
+
+                if (!SplitCsvLine(lines[i], parts, out int fieldCount, out string splitError))
+                {
+                    read++;
+                    rejected++;
+                    reasons[reasonCount] = $"рядок {i + 1}: {splitError}";
+                    reasonCount++;
+                    continue;
+                }
+
+                if (i == 0 && !TryParseInt(parts[0], out _))
+                {
+                    continue;
+                }
+
+                read++;
+
+                if (!TryParseImportRecord(parts, fieldCount,
+                        out int id, out string artist, out string title, out string album,
+                        out int year, out int duration, out int genreId, out int playCount,
+                        out string reason))
+                {
+                    rejected++;
+                    reasons[reasonCount] = $"рядок {i + 1}: {reason}";
+                    reasonCount++;
+                    continue;
+                }
+
+                if (count == Capacity)
+                {
+                    rejected++;
+                    reasons[reasonCount] = $"рядок {i + 1}: сховище заповнене";
+                    reasonCount++;
+                    continue;
+                }
+
+                if (FindIndexById(ids, count, id) != -1)
+                {
+                    rejected++;
+                    reasons[reasonCount] = $"рядок {i + 1}: номер {id} уже є";
+                    reasonCount++;
+                    continue;
+                }
+
+                ids[count] = id;
+                artists[count] = artist;
+                titles[count] = title;
+                albums[count] = album;
+                years[count] = year;
+                durations[count] = duration;
+                genreIds[count] = genreId;
+                plays[count] = playCount;
+                count++;
+
+                if (id >= nextId)
+                {
+                    nextId = id + 1;
+                }
+
+                accepted++;
+                unsavedChanges = true;
+            }
+
+            Console.WriteLine($"Прочитано рядків: {read}");
+            Console.WriteLine($"Прийнято: {accepted}");
+            Console.WriteLine($"Відкинуто: {rejected}");
+
+            if (reasonCount > 0)
+            {
+                int shown = Math.Min(reasonCount, MaxReportLines);
+
+                for (int i = 0; i < shown; i++)
+                {
+                    Console.WriteLine($"  {reasons[i]}");
+                }
+
+                if (reasonCount > shown)
+                {
+                    Console.WriteLine($"  ... і ще {reasonCount - shown} рядків");
+                }
+            }
+        }
+
         static void ManageCsv()
         {
             Console.WriteLine("=== Обмін даними у форматі CSV ===");
@@ -636,7 +845,7 @@ namespace MusicCollection
             switch (choice)
             {
                 case "1": ExportCsv(); break;
-                case "2": ShowInDevelopment(); break;
+                case "2": ImportCsv(); break;
                 case "0": break;
                 default: ShowInvalidChoice(); break;
             }
